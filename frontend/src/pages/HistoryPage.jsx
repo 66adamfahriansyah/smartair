@@ -174,7 +174,9 @@ export default function HistoryPage() {
               Riwayat Data Sensor
             </h1>
             <p className="text-xs text-slate-500">
-              Total {historyResult.total.toLocaleString()} data sensor tersimpan di database MySQL
+              {historyResult.total > 0
+                ? `Total ${historyResult.total.toLocaleString()} data sensor tersimpan${historyResult.is_fallback ? ' (Mode Tinjauan Cloud)' : ' di database MySQL'}`
+                : 'Memuat data riwayat sensor...'}
             </p>
           </div>
         </div>
