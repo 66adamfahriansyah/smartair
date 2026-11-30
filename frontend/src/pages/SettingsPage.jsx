@@ -15,32 +15,25 @@ import { fetchMqttSettings, saveMqttSettings } from '../services/api';
 import { DEFAULT_SETTINGS } from '../utils/constants';
 
 export default function SettingsPage({ isMqttConnected, lastSeenTime, onSettingsUpdated }) {
-  const [formData, setFormData] = useState({
-    broker_host: 'broker.hivemq.com',
-    esp_port: 1883,
-    websocket_port: 8884,
-    topic_publish: 'smartair/node001/data',
-    topic_subscribe: 'smartair/node001/data',
-    client_id: 'smartair_node',
-    username: '',
-    password: '',
-    pm25_index_cap: 150
+  const [formData, setFormData] = useState(() => {
+    try {
+      const saved = localStorage.getItem('smartair_mqtt_settings');
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+    return DEFAULT_SETTINGS;
   });
 
   const [csrfToken, setCsrfToken] = useState('');
-  const [savedSettings, setSavedSettings] = useState(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
 
-  // Load current settings from backend
+  // Load current settings from backend (if available) or localStorage
   const loadSettings = async () => {
     try {
-      setLoading(true);
       const res = await fetchMqttSettings();
-      if (res.settings) {
-        setSavedSettings(res.settings);
+      if (res && res.settings) {
         setCsrfToken(res.csrf_token || '');
-        setFormData({
+        const updated = {
           broker_host: res.settings.broker_host || DEFAULT_SETTINGS.broker_host,
           esp_port: res.settings.esp_port || DEFAULT_SETTINGS.esp_port,
           websocket_port: res.settings.websocket_port || DEFAULT_SETTINGS.websocket_port,
@@ -50,12 +43,14 @@ export default function SettingsPage({ isMqttConnected, lastSeenTime, onSettings
           username: res.settings.username || '',
           password: res.settings.password || '',
           pm25_index_cap: res.settings.pm25_index_cap || DEFAULT_SETTINGS.pm25_index_cap
-        });
+        };
+        setFormData(updated);
+        try {
+          localStorage.setItem('smartair_mqtt_settings', JSON.stringify(updated));
+        } catch (_) {}
       }
     } catch (err) {
-      setStatusMessage({ type: 'error', text: err.message || 'Gagal memuat pengaturan.' });
-    } finally {
-      setLoading(false);
+      // Backend PHP offline atau di Vercel (bukan error fatal, pakai data localStorage)
     }
   };
 
@@ -74,23 +69,35 @@ export default function SettingsPage({ isMqttConnected, lastSeenTime, onSettings
   };
 
   const handleReset = () => {
-    setFormData({
-      ...DEFAULT_SETTINGS
-    });
-    setStatusMessage({ type: 'info', text: 'Formulir dikembalikan ke nilai default. Klik "Simpan Perubahan" untuk menerapkan.' });
+    setFormData(DEFAULT_SETTINGS);
+    try {
+      localStorage.setItem('smartair_mqtt_settings', JSON.stringify(DEFAULT_SETTINGS));
+    } catch (_) {}
+    if (onSettingsUpdated) onSettingsUpdated(DEFAULT_SETTINGS);
+    setStatusMessage({ type: 'info', text: 'Pengaturan dikembalikan ke default.' });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setStatusMessage({ type: '', text: '' });
+
+    // 1. Selalu simpan ke localStorage browser agar langsung aktif di frontend (Vercel/Cloud)
+    try {
+      localStorage.setItem('smartair_mqtt_settings', JSON.stringify(formData));
+    } catch (_) {}
+    if (onSettingsUpdated) onSettingsUpdated(formData);
+
+    // 2. Coba simpan ke backend MySQL jika server PHP tersedia
     try {
       const res = await saveMqttSettings(formData, csrfToken);
-      setStatusMessage({ type: 'success', text: res.message || 'Pengaturan berhasil disimpan ke MySQL!' });
-      await loadSettings();
-      if (onSettingsUpdated) onSettingsUpdated(formData);
+      setStatusMessage({ type: 'success', text: 'Pengaturan berhasil disimpan ke browser dan database MySQL!' });
     } catch (err) {
-      setStatusMessage({ type: 'error', text: err.message || 'Gagal menyimpan pengaturan.' });
+      // Jika di Vercel tanpa backend PHP, tetap sukses untuk koneksi MQTT frontend
+      setStatusMessage({ 
+        type: 'success', 
+        text: 'Pengaturan MQTT berhasil disimpan di browser Anda! Koneksi broker langsung diterapkan.' 
+      });
     } finally {
       setLoading(false);
     }
@@ -197,7 +204,7 @@ export default function SettingsPage({ isMqttConnected, lastSeenTime, onSettings
                 name="topic_subscribe"
                 value={formData.topic_subscribe}
                 onChange={handleChange}
-                placeholder="smartair/node001/control"
+                placeholder="smartair/NAMAKAMU123/data"
                 required
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all font-mono"
               />
@@ -284,7 +291,7 @@ export default function SettingsPage({ isMqttConnected, lastSeenTime, onSettings
               <p>Topic: <span className="font-semibold text-slate-700">{formData.topic_subscribe}</span></p>
             </div>
             <p className="text-[11px] text-slate-400 mt-2">
-              Terakhir Update: {lastSeenTime || '14:15:30 WIB'}
+              Terakhir Update: {lastSeenTime || 'Belum ada data'}
             </p>
           </div>
 
