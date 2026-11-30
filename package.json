@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "description": "SmartAir Node - IoT Air Quality Monitoring",
   "scripts": {
+    "install:frontend": "cd frontend && npm install",
+    "postinstall": "cd frontend && npm install",
     "dev": "cd frontend && npm run dev",
     "build": "cd frontend && npm run build",
     "preview": "cd frontend && npm run preview"
