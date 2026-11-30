@@ -17,16 +17,24 @@ export default function App() {
   const [isDeviceOnline, setIsDeviceOnline] = useState(false);
   const [isMqttConnected, setIsMqttConnected] = useState(false);
   const [lastSeenTime, setLastSeenTime] = useState('');
-  const [mqttSettings, setMqttSettings] = useState(DEFAULT_SETTINGS);
+  
+  // Ambil topic tersimpan di localStorage atau default ke topic database
+  const [mqttSettings, setMqttSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('smartair_mqtt_settings');
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+    return DEFAULT_SETTINGS;
+  });
 
   const clientRef = useRef(null);
   const lastMsgTimeRef = useRef(0);
 
-  // 1. Initial fetch of latest telemetry from MySQL
+  // 1. Initial fetch of latest telemetry from MySQL (hanya berhasil jika backend dapat diakses)
   const loadLatestFromDb = async () => {
     try {
       const res = await fetchLatestTelemetry();
-      if (res.latest) {
+      if (res && res.latest) {
         setLatestData(res.latest);
         setIsDeviceOnline(Boolean(res.device_online));
         if (res.latest.waktu) {
@@ -34,23 +42,21 @@ export default function App() {
           setLastSeenTime(t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB');
         }
       }
-      if (res.history && Array.isArray(res.history)) {
+      if (res && res.history && Array.isArray(res.history)) {
         setHistoryPoints(res.history);
       }
     } catch (err) {
-      console.warn('Gagal memuat telemetry awal dari database:', err);
+      // Backend lokal tidak dapat diakses dari Vercel tanpa URL publik (normal)
     }
   };
 
   useEffect(() => {
     loadLatestFromDb();
-    // Poll DB every 5s if MQTT is idle or disconnected
     const interval = setInterval(() => {
       const now = Date.now();
       if (now - lastMsgTimeRef.current > 12000) {
         loadLatestFromDb();
       }
-      // Check offline status
       if (lastMsgTimeRef.current > 0 && now - lastMsgTimeRef.current > 15000) {
         setIsDeviceOnline(false);
       }
@@ -59,106 +65,106 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // 2. Load MQTT settings and establish WebSocket MQTT connection
+  // 2. Muat pengaturan dari backend jika tersedia, atau gunakan localStorage / default
+  useEffect(() => {
+    let isMounted = true;
+    fetchMqttSettings()
+      .then(res => {
+        if (isMounted && res && res.settings) {
+          setMqttSettings(res.settings);
+          try {
+            localStorage.setItem('smartair_mqtt_settings', JSON.stringify(res.settings));
+          } catch (_) {}
+        }
+      })
+      .catch(() => {
+        // Jika offline/Vercel tanpa backend PHP, tetap gunakan mqttSettings yang ada
+      });
+    return () => { isMounted = false; };
+  }, []);
+
+  // 3. Sambungkan ke MQTT Broker via WebSocket
   useEffect(() => {
     let isSubscribed = true;
 
-    async function setupMqtt() {
-      try {
-        const res = await fetchMqttSettings();
-        if (!isSubscribed) return;
-        const s = res.settings || DEFAULT_SETTINGS;
-        setMqttSettings(s);
+    const host = mqttSettings.broker_host || DEFAULT_SETTINGS.broker_host;
+    const wsPort = mqttSettings.websocket_port || DEFAULT_SETTINGS.websocket_port;
+    const topic = mqttSettings.topic_subscribe || DEFAULT_SETTINGS.topic_subscribe;
+    const clientId = (mqttSettings.client_id || 'smartair_web') + '_' + Math.random().toString(16).slice(2, 8);
 
-        const host = s.broker_host || DEFAULT_SETTINGS.broker_host;
-        const wsPort = s.websocket_port || DEFAULT_SETTINGS.websocket_port;
-        const topic = s.topic_subscribe || DEFAULT_SETTINGS.topic_subscribe;
-        const clientId = (s.client_id || 'smartair_web') + '_' + Math.random().toString(16).slice(2, 8);
-
-        // Disconnect existing client
-        if (clientRef.current) {
-          clientRef.current.end(true);
-        }
-
-        const brokerUrl = `wss://${host}:${wsPort}/mqtt`;
-        const client = mqtt.connect(brokerUrl, {
-          clientId,
-          reconnectPeriod: 4000,
-          connectTimeout: 8000,
-          username: s.username || undefined,
-          password: s.password && s.password !== '••••••••' ? s.password : undefined
-        });
-
-        client.on('connect', () => {
-          if (!isSubscribed) return;
-          setIsMqttConnected(true);
-          client.subscribe(topic, (err) => {
-            if (err) {
-              console.error('MQTT subscribe error:', err);
-            }
-          });
-        });
-
-        client.on('reconnect', () => {
-          if (!isSubscribed) return;
-          setIsMqttConnected(false);
-        });
-
-        client.on('close', () => {
-          if (!isSubscribed) return;
-          setIsMqttConnected(false);
-        });
-
-        client.on('error', (err) => {
-          console.error('MQTT Client Error:', err);
-          if (!isSubscribed) return;
-          setIsMqttConnected(false);
-        });
-
-        client.on('message', async (recvTopic, message) => {
-          if (!isSubscribed) return;
-          if (recvTopic !== topic) return;
-
-          try {
-            const rawPayload = message.toString();
-            const data = JSON.parse(rawPayload);
-
-            // Update live state
-            lastMsgTimeRef.current = Date.now();
-            setIsDeviceOnline(true);
-            const now = new Date();
-            const timeLabel = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            setLastSeenTime(timeLabel);
-
-            // Format telemetry
-            const formatted = {
-              ...data,
-              waktu: now.toISOString().replace('T', ' ').slice(0, 19),
-              jam: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-            };
-            setLatestData(formatted);
-
-            setHistoryPoints(prev => {
-              const next = [...prev, formatted];
-              return next.length > 60 ? next.slice(next.length - 60) : next;
-            });
-
-            // Persist to MySQL via PHP API
-            postTelemetryData(data).catch(err => {
-              console.warn('Gagal menyimpan telemetry ke database:', err);
-            });
-          } catch (err) {
-            console.error('Gagal memproses pesan MQTT:', err);
-          }
-        });
-
-        clientRef.current = client;
-      } catch (err) {
-        console.warn('Gagal menginisialisasi MQTT:', err);
-      }
+    if (clientRef.current) {
+      clientRef.current.end(true);
     }
 
-    setupMqtt();
+    const brokerUrl = `wss://${host}:${wsPort}/mqtt`;
+    const client = mqtt.connect(brokerUrl, {
+      clientId,
+      reconnectPeriod: 4000,
+      connectTimeout: 8000,
+      username: mqttSettings.username || undefined,
+      password: mqttSettings.password && mqttSettings.password !== '••••••••' ? mqttSettings.password : undefined
+    });
+
+    client.on('connect', () => {
+      if (!isSubscribed) return;
+      setIsMqttConnected(true);
+      client.subscribe(topic, (err) => {
+        if (err) {
+          console.error('MQTT subscribe error:', err);
+        }
+      });
+    });
+
+    client.on('reconnect', () => {
+      if (!isSubscribed) return;
+      setIsMqttConnected(false);
+    });
+
+    client.on('close', () => {
+      if (!isSubscribed) return;
+      setIsMqttConnected(false);
+    });
+
+    client.on('error', (err) => {
+      console.error('MQTT Client Error:', err);
+      if (!isSubscribed) return;
+      setIsMqttConnected(false);
+    });
+
+    client.on('message', async (recvTopic, message) => {
+      if (!isSubscribed) return;
+      if (recvTopic !== topic) return;
+
+      try {
+        const rawPayload = message.toString();
+        const data = JSON.parse(rawPayload);
+
+        lastMsgTimeRef.current = Date.now();
+        setIsDeviceOnline(true);
+        const now = new Date();
+        const timeLabel = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+        setLastSeenTime(timeLabel);
+
+        const formatted = {
+          ...data,
+          waktu: now.toISOString().replace('T', ' ').slice(0, 19),
+          jam: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        };
+        setLatestData(formatted);
+
+        setHistoryPoints(prev => {
+          const next = [...prev, formatted];
+          return next.length > 60 ? next.slice(next.length - 60) : next;
+        });
+
+        // Simpan ke MySQL jika backend PHP tersedia
+        postTelemetryData(data).catch(() => {});
+      } catch (err) {
+        console.error('Gagal memproses pesan MQTT:', err);
+      }
+    });
+
+    clientRef.current = client;
 
     return () => {
       isSubscribed = false;
@@ -171,17 +177,15 @@ export default function App() {
 
   const handleSettingsUpdated = (newSettings) => {
     setMqttSettings(newSettings);
+    try {
+      localStorage.setItem('smartair_mqtt_settings', JSON.stringify(newSettings));
+    } catch (_) {}
   };
 
   const isLandingPage = activeTab === 'beranda';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f2faf5] text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
-      {/* 
-        Header Layout Logic (as specifically requested):
-        - When on Landing Page ('beranda'): Top Header.
-        - When user clicks 'Mulai Monitoring' or is in dashboard tabs: Left Sidebar Layout!
-      */}
       {isLandingPage ? (
         <Header
           activeTab={activeTab}
@@ -199,7 +203,6 @@ export default function App() {
         />
       )}
 
-      {/* Main Content Area */}
       <main className={`flex-1 ${!isLandingPage ? 'lg:pl-64 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full transition-all' : ''}`}>
         {activeTab === 'beranda' && (
           <LandingPage
@@ -234,7 +237,6 @@ export default function App() {
         {activeTab === 'tentang' && <AboutPage />}
       </main>
 
-      {/* Footer (for all views) */}
       <footer className={`${!isLandingPage ? 'lg:pl-64' : ''} bg-white/70 border-t border-emerald-100 py-6 px-4 text-center text-xs text-slate-500 mt-auto`}>
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
