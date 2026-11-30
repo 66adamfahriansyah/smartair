@@ -54,14 +54,18 @@ function generateFallbackHistory(page = 1, perPage = 10, start = '', end = '') {
     const kelembapan = Math.round(68 + Math.sin(itemIdx * 0.4) * 8);
     const gas = Math.round(180 + Math.sin(itemIdx * 0.7) * 40);
 
+    const pad = (n) => String(n).padStart(2, '0');
+    const tanggalJam = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
     rows.push({
       id: 2738 - itemIdx,
       device_id: 'node001',
       pm25: Number(pm25),
       suhu: Number(suhu),
       kelembapan: Number(kelembapan),
-      gas_mq135: gas,
-      waktu: waktuStr
+      gas_ppm: gas,
+      waktu: waktuStr,
+      tanggal_jam: tanggalJam
     });
   }
 
@@ -88,12 +92,9 @@ function generateFallbackHistory(page = 1, perPage = 10, start = '', end = '') {
     per_page: perPage,
     rows,
     stats: {
-      total_records: total,
-      avg_pm25: 24.2,
-      max_pm25: 35.0,
-      min_pm25: 16.0,
-      avg_suhu: 29.8,
-      avg_kelembapan: 69.5
+      pm25: { avg: 24.2, min: 16.0, max: 35.0 },
+      suhu: { avg: 29.8, min: 27.5, max: 31.8 },
+      kelembapan: { avg: 69.5, min: 60.0, max: 78.0 }
     },
     chart_data
   };
@@ -123,7 +124,7 @@ export async function fetchHistoryData({ start, end, parameter = 'all', page = 1
     const res = await fetch(`${API_BASE}/get_history.php?${params.toString()}`);
     if (res.ok) {
       const data = await safeParseJson(res);
-      if (data && data.status === 'success') {
+      if (data && Array.isArray(data.rows)) {
         return data;
       }
     }

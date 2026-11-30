@@ -254,19 +254,19 @@ export default function HistoryPage() {
               <div className="bg-emerald-50/60 p-2 rounded-xl border border-emerald-100">
                 <span className="text-[10px] text-slate-500 block">Rata-rata PM2.5</span>
                 <span className="font-bold text-emerald-700 text-xs sm:text-sm">
-                  {historyResult.stats.pm25.avg !== null ? `${historyResult.stats.pm25.avg} µg/m³` : '--'}
+                  {historyResult.stats.pm25?.avg != null ? `${historyResult.stats.pm25.avg} µg/m³` : '--'}
                 </span>
               </div>
               <div className="bg-amber-50/60 p-2 rounded-xl border border-amber-100">
                 <span className="text-[10px] text-slate-500 block">Rata-rata Suhu</span>
                 <span className="font-bold text-amber-700 text-xs sm:text-sm">
-                  {historyResult.stats.suhu.avg !== null ? `${historyResult.stats.suhu.avg} °C` : '--'}
+                  {historyResult.stats.suhu?.avg != null ? `${historyResult.stats.suhu.avg} °C` : '--'}
                 </span>
               </div>
               <div className="bg-sky-50/60 p-2 rounded-xl border border-sky-100">
                 <span className="text-[10px] text-slate-500 block">Rata-rata Kelembapan</span>
                 <span className="font-bold text-sky-700 text-xs sm:text-sm">
-                  {historyResult.stats.kelembapan.avg !== null ? `${historyResult.stats.kelembapan.avg} %` : '--'}
+                  {historyResult.stats.kelembapan?.avg != null ? `${historyResult.stats.kelembapan.avg} %` : '--'}
                 </span>
               </div>
             </div>
