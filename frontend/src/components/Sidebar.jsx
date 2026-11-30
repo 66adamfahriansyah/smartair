@@ -1,25 +1,34 @@
-import React from 'react';
-import { Home, Activity, Clock, Settings, Info, Radio, Wifi, Cpu, ChevronLeft, ChevronRight, Menu, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { NavLink, Link, useLocation } from 'react-router-dom';
+import {
+  Activity,
+  Clock,
+  Settings,
+  Info,
+  Wifi,
+  Cpu,
+  Menu,
+  X,
+  ArrowLeft
+} from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqttConnected, lastUpdateText }) {
-  const [mobileOpen, setMobileOpen] = React.useState(false);
+export default function Sidebar({ isDeviceOnline, isMqttConnected, lastUpdateText }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
 
+  // Tepat empat menu utama sesuai instruksi Bagian 3.2
   const menuItems = [
-    { id: 'beranda', label: 'Beranda', icon: Home },
-    { id: 'monitoring', label: 'Monitoring', icon: Activity },
-    { id: 'riwayat', label: 'Riwayat Data', icon: Clock },
-    { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
-    { id: 'tentang', label: 'Tentang', icon: Info },
+    { to: '/dashboard/monitoring', label: 'Monitoring', icon: Activity },
+    { to: '/dashboard/riwayat', label: 'Riwayat Data', icon: Clock },
+    { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: Settings },
+    { to: '/dashboard/tentang', label: 'Tentang', icon: Info },
   ];
 
   return (
     <>
-      {/* Mobile Top Bar with Toggle */}
+      {/* Mobile Top Bar */}
       <div className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
-        <button
-          onClick={() => setActiveTab('beranda')}
-          className="flex items-center gap-2"
-        >
+        <Link to="/" className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-sm">
             <svg className="w-5 h-5" viewBox="0 0 48 48" fill="none">
               <path d="M7 29c7-8 13 8 20 0s13 8 20 0M7 37c7-8 13 8 20 0s13 8 20 0" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -27,7 +36,7 @@ export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqt
             </svg>
           </div>
           <span className="font-bold text-slate-800 text-lg">SmartAir <b className="text-emerald-600">Node</b></span>
-        </button>
+        </Link>
 
         <div className="flex items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
@@ -61,15 +70,13 @@ export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqt
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Top Header / Brand */}
+        {/* Brand & Menu */}
         <div>
           <div className="p-5 border-b border-emerald-50 flex items-center justify-between">
-            <button
-              onClick={() => {
-                setActiveTab('beranda');
-                setMobileOpen(false);
-              }}
+            <Link
+              to="/"
               className="flex items-center gap-2.5 text-left group"
+              onClick={() => setMobileOpen(false)}
             >
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
                 <svg className="w-6 h-6" viewBox="0 0 48 48" fill="none">
@@ -81,9 +88,9 @@ export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqt
                 <span className="text-lg font-bold tracking-tight text-slate-800 block leading-tight">
                   SmartAir <span className="text-emerald-600 font-extrabold">Node</span>
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium">IoT Air Monitoring</span>
+                <span className="text-[10px] text-slate-400 font-medium">Dashboard Pemantauan</span>
               </div>
-            </button>
+            </Link>
             <button
               onClick={() => setMobileOpen(false)}
               className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
@@ -92,34 +99,43 @@ export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqt
             </button>
           </div>
 
-          {/* Navigation Links */}
+          {/* Navigasi 4 Menu Dashboard */}
           <nav className="p-4 space-y-1.5">
             {menuItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isActive = location.pathname === item.to;
               return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileOpen(false);
-                  }}
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
                     isActive
                       ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 font-bold'
                       : 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50/80'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-emerald-600'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                   <span>{item.label}</span>
                   {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-white" />}
-                </button>
+                </NavLink>
               );
             })}
           </nav>
+
+          {/* Tombol kembali ke Landing Page */}
+          <div className="px-4 pt-2">
+            <Link
+              to="/"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kembali ke Landing Page</span>
+            </Link>
+          </div>
         </div>
 
-        {/* Bottom Hardware & Connection Status Card */}
+        {/* Hardware & MQTT Connection Status Card */}
         <div className="p-4 m-3 rounded-2xl bg-gradient-to-br from-emerald-50/80 to-green-50/40 border border-emerald-100/90 text-xs">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold text-slate-700 flex items-center gap-1.5">
@@ -137,7 +153,7 @@ export default function Sidebar({ activeTab, setActiveTab, isDeviceOnline, isMqt
           <div className="flex items-center justify-between text-slate-500 text-[11px] mb-2 pb-2 border-b border-emerald-100/60">
             <span className="flex items-center gap-1">
               <Wifi className="w-3 h-3 text-slate-400" />
-              MQTT Broker
+              Koneksi MQTT
             </span>
             <span className={isMqttConnected ? 'text-emerald-700 font-semibold' : 'text-slate-500'}>
               {isMqttConnected ? 'Connected' : 'Disconnected'}

@@ -16,9 +16,10 @@ $distIndex = __DIR__ . '/dist/index.html';
 
 if (file_exists($distIndex)) {
     $html = file_get_contents($distIndex);
-    // Sesuaikan path aset relatif ke folder dist/ jika diakses dari root project
-    $html = str_replace('href="./assets/', 'href="dist/assets/', $html);
-    $html = str_replace('src="./assets/', 'src="dist/assets/', $html);
+    // Path absolut di Apache XAMPP agar rute subpath /dashboard/* tetap dapat memuat bundle CSS/JS
+    $basePath = '/smartair_node/dist/assets/';
+    $html = str_replace('href="./assets/', 'href="' . $basePath, $html);
+    $html = str_replace('src="./assets/', 'src="' . $basePath, $html);
     header("Content-Type: text/html; charset=UTF-8");
     echo $html;
     exit;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import mqtt from 'mqtt';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
@@ -10,15 +11,17 @@ import AboutPage from './pages/AboutPage';
 import { fetchLatestTelemetry, fetchMqttSettings, postTelemetryData } from './services/api';
 import { DEFAULT_SETTINGS } from './utils/constants';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState('beranda');
+function AppContent() {
+  const location = useLocation();
+  const isDashboard = location.pathname.startsWith('/dashboard');
+
   const [latestData, setLatestData] = useState(null);
   const [historyPoints, setHistoryPoints] = useState([]);
   const [isDeviceOnline, setIsDeviceOnline] = useState(false);
   const [isMqttConnected, setIsMqttConnected] = useState(false);
   const [lastSeenTime, setLastSeenTime] = useState('');
-  
-  // Ambil topic tersimpan di localStorage atau default ke topic database
+
+  // Pengaturan MQTT dari localStorage atau default
   const [mqttSettings, setMqttSettings] = useState(() => {
     try {
       const saved = localStorage.getItem('smartair_mqtt_settings');
@@ -30,7 +33,7 @@ export default function App() {
   const clientRef = useRef(null);
   const lastMsgTimeRef = useRef(0);
 
-  // 1. Initial fetch of latest telemetry from MySQL (hanya berhasil jika backend dapat diakses)
+  // 1. Fetch data awal dari MySQL (jika backend tersedia)
   const loadLatestFromDb = async () => {
     try {
       const res = await fetchLatestTelemetry();
@@ -46,7 +49,7 @@ export default function App() {
         setHistoryPoints(res.history);
       }
     } catch (err) {
-      // Backend lokal tidak dapat diakses dari Vercel tanpa URL publik (normal)
+      // Backend offline atau Vercel static
     }
   };
 
@@ -65,7 +68,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // 2. Muat pengaturan dari backend jika tersedia, atau gunakan localStorage / default
+  // 2. Load pengaturan MQTT dari backend / sync localStorage
   useEffect(() => {
     let isMounted = true;
     fetchMqttSettings()
@@ -77,13 +80,11 @@ export default function App() {
           } catch (_) {}
         }
       })
-      .catch(() => {
-        // Jika offline/Vercel tanpa backend PHP, tetap gunakan mqttSettings yang ada
-      });
+      .catch(() => {});
     return () => { isMounted = false; };
   }, []);
 
-  // 3. Sambungkan ke MQTT Broker via WebSocket
+  // 3. Koneksi MQTT WebSocket Real-time
   useEffect(() => {
     let isSubscribed = true;
 
@@ -157,7 +158,6 @@ export default function App() {
           return next.length > 60 ? next.slice(next.length - 60) : next;
         });
 
-        // Simpan ke MySQL jika backend PHP tersedia
         postTelemetryData(data).catch(() => {});
       } catch (err) {
         console.error('Gagal memproses pesan MQTT:', err);
@@ -182,62 +182,85 @@ export default function App() {
     } catch (_) {}
   };
 
-  const isLandingPage = activeTab === 'beranda';
-
   return (
     <div className="min-h-screen flex flex-col bg-[#f2faf5] text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
-      {isLandingPage ? (
+      {/* 
+        Ketentuan Navigasi (Bagian 3):
+        - Pada Landing Page: HANYA menampilkan Header atas (2 menu: Landing Page & Dashboard Monitoring).
+        - Pada Dashboard: HANYA menampilkan Sidebar di sebelah kiri (4 menu: Monitoring, Riwayat Data, Pengaturan, Tentang).
+        - Header Landing Page TIDAK ditampilkan di Dashboard!
+      */}
+      {!isDashboard ? (
         <Header
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
           isDeviceOnline={isDeviceOnline}
           isMqttConnected={isMqttConnected}
         />
       ) : (
         <Sidebar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
           isDeviceOnline={isDeviceOnline}
           isMqttConnected={isMqttConnected}
           lastUpdateText={lastSeenTime ? `Terakhir update ${lastSeenTime}` : 'Menunggu data...'}
         />
       )}
 
-      <main className={`flex-1 ${!isLandingPage ? 'lg:pl-64 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full transition-all' : ''}`}>
-        {activeTab === 'beranda' && (
-          <LandingPage
-            onStartMonitoring={() => setActiveTab('monitoring')}
-            onLearnMore={() => setActiveTab('tentang')}
-            latestData={latestData}
-            isDeviceOnline={isDeviceOnline}
+      {/* Main Content Area */}
+      <main className={`flex-1 ${isDashboard ? 'lg:pl-64 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full transition-all' : ''}`}>
+        <Routes>
+          {/* Landing Page Route */}
+          <Route
+            path="/"
+            element={
+              <LandingPage
+                latestData={latestData}
+                isDeviceOnline={isDeviceOnline}
+              />
+            }
           />
-        )}
 
-        {activeTab === 'monitoring' && (
-          <MonitoringPage
-            latestData={latestData}
-            historyPoints={historyPoints}
-            isDeviceOnline={isDeviceOnline}
-            isMqttConnected={isMqttConnected}
-            lastSeenTime={lastSeenTime}
-            mqttTopic={mqttSettings.topic_subscribe}
+          {/* Dashboard Routes dengan Sidebar Kiri */}
+          <Route
+            path="/dashboard/monitoring"
+            element={
+              <MonitoringPage
+                latestData={latestData}
+                historyPoints={historyPoints}
+                isDeviceOnline={isDeviceOnline}
+                isMqttConnected={isMqttConnected}
+                lastSeenTime={lastSeenTime}
+                mqttTopic={mqttSettings.topic_subscribe}
+              />
+            }
           />
-        )}
 
-        {activeTab === 'riwayat' && <HistoryPage />}
-
-        {activeTab === 'pengaturan' && (
-          <SettingsPage
-            isMqttConnected={isMqttConnected}
-            lastSeenTime={lastSeenTime}
-            onSettingsUpdated={handleSettingsUpdated}
+          <Route
+            path="/dashboard/riwayat"
+            element={<HistoryPage />}
           />
-        )}
 
-        {activeTab === 'tentang' && <AboutPage />}
+          <Route
+            path="/dashboard/pengaturan"
+            element={
+              <SettingsPage
+                isMqttConnected={isMqttConnected}
+                lastSeenTime={lastSeenTime}
+                onSettingsUpdated={handleSettingsUpdated}
+              />
+            }
+          />
+
+          <Route
+            path="/dashboard/tentang"
+            element={<AboutPage />}
+          />
+
+          {/* Redirects */}
+          <Route path="/dashboard" element={<Navigate to="/dashboard/monitoring" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
-      <footer className={`${!isLandingPage ? 'lg:pl-64' : ''} bg-white/70 border-t border-emerald-100 py-6 px-4 text-center text-xs text-slate-500 mt-auto`}>
+      {/* Footer */}
+      <footer className={`${isDashboard ? 'lg:pl-64' : ''} bg-white/70 border-t border-emerald-100 py-6 px-4 text-center text-xs text-slate-500 mt-auto`}>
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700">SmartAir Node</span>
@@ -249,5 +272,18 @@ export default function App() {
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function App() {
+  // Dukungan otomatis basename untuk Apache subfolder (misal /smartair_node) maupun root domain (Vercel)
+  const basename = typeof window !== 'undefined' && window.location.pathname.startsWith('/smartair_node')
+    ? '/smartair_node'
+    : '';
+
+  return (
+    <BrowserRouter basename={basename}>
+      <AppContent />
+    </BrowserRouter>
   );
 }
