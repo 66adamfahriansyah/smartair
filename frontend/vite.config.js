@@ -3,18 +3,28 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  base: '/',
   server: {
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost/smartair_node',
-        changeOrigin: true
-      }
-    }
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     outDir: '../dist',
-    emptyOutDir: true
-  }
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'three-vendor': ['three'],
+          'chart-vendor': ['chart.js', 'react-chartjs-2'],
+          'map-vendor': ['leaflet'],
+        },
+      },
+    },
+  },
 });

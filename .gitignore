@@ -17,7 +17,14 @@ pnpm-debug.log*
 
 # Environment and secrets
 .env
-.env*.local
+.env.*
+!.env.example
+
+# Database backups
+database/backups/
+
+# Vercel local
+.vercel
 
 # Editor and OS
 .vscode/

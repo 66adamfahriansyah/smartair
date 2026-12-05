@@ -1,66 +1,125 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Activity, LayoutDashboard, Home } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 
-export default function Header({ isDeviceOnline, isMqttConnected }) {
-  const location = useLocation();
-  const isLanding = location.pathname === '/' || location.pathname === '';
+export function SmartAirLogoMark({ className = 'w-8 h-8', light = false, variant = 'blue' }) {
+  const isGreen = variant === 'green';
+  return (
+    <svg className={className} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <path
+        d="M7 29c7-8 13 8 20 0s13 8 20 0M7 37c7-8 13 8 20 0s13 8 20 0"
+        stroke={light ? '#FFFFFF' : (isGreen ? '#059669' : '#087ECA')}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M23 20c0-7 5-12 13-13 0 8-4 13-12 14M22 22l10-10"
+        stroke={light ? '#BAE6FD' : (isGreen ? '#047857' : '#38BDF8')}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export default function Header({ deviceStatus }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const statusLabel = deviceStatus?.online
+    ? 'Perangkat Online'
+    : deviceStatus?.status === 'offline'
+    ? 'Perangkat Offline'
+    : 'Menunggu Data Tersimpan';
+
+  const statusDot = deviceStatus?.online
+    ? 'bg-[#059669]'
+    : deviceStatus?.status === 'offline'
+    ? 'bg-[#EF4444]'
+    : 'bg-slate-400';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-emerald-100 transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3.5 flex items-center justify-between">
+    <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand */}
-        <Link
-          to="/"
-          className="flex items-center gap-2.5 text-left group focus:outline-none"
-        >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-            <svg className="w-6 h-6" viewBox="0 0 48 48" fill="none">
-              <path d="M7 29c7-8 13 8 20 0s13 8 20 0M7 37c7-8 13 8 20 0s13 8 20 0" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              <path d="M23 20c0-7 5-12 13-13 0 8-4 13-12 14M22 22l10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
+        <Link to="/" className="flex items-center gap-2.5 group focus:outline-none">
+          <div className="w-9 h-9 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <SmartAirLogoMark className="w-6 h-6" variant="green" />
           </div>
-          <span className="text-xl font-bold tracking-tight text-slate-800">
-            SmartAir <span className="text-emerald-600 font-extrabold">Node</span>
+          <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#1F2937]">
+            SmartAir <span className="text-[#059669]">Node</span>
           </span>
         </Link>
 
-        {/* 
-          Ketentuan Navigasi Landing Page (Bagian 3.1):
-          Pada Landing Page, header HANYA menampilkan dua menu:
-          1. Landing Page (/)
-          2. Dashboard Monitoring (/dashboard/monitoring)
-        */}
-        <nav className="flex items-center gap-2 bg-emerald-50/70 p-1.5 rounded-full border border-emerald-100/90">
-          <Link
-            to="/"
-            className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-full transition-all duration-200 flex items-center gap-1.5 ${
-              isLanding
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                : 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-100/50'
-            }`}
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Landing Page</span>
+        {/* Desktop Nav: Beranda, Fitur, Tentang, Dashboard */}
+        <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#6B7280]" aria-label="Navigasi utama">
+          <a href="#beranda" className="hover:text-[#059669] transition-colors">
+            Beranda
+          </a>
+          <a href="#fitur" className="hover:text-[#059669] transition-colors">
+            Fitur
+          </a>
+          <Link to="/dashboard/tentang" className="hover:text-[#059669] transition-colors">
+            Tentang
           </Link>
-
           <Link
-            to="/dashboard/monitoring"
-            className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-full text-slate-700 hover:text-emerald-700 hover:bg-emerald-100/50 transition-all duration-200 flex items-center gap-1.5"
+            to="/dashboard"
+            className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold shadow-sm transition-colors"
           >
-            <LayoutDashboard className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Dashboard Monitoring</span>
+            Dashboard
           </Link>
         </nav>
 
-        {/* Right Status Pill */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-            <span className={`w-2.5 h-2.5 rounded-full ${isDeviceOnline || isMqttConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
-            <span className="hidden sm:inline">{isDeviceOnline || isMqttConnected ? 'Online' : 'Offline'}</span>
+        {/* Status Indicator + Mobile Menu Toggle */}
+        <div className="flex items-center gap-2.5">
+          <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EAF8F1] border border-[#D1FAE5] text-xs font-semibold text-[#047857]">
+            <span className={`w-2 h-2 rounded-full ${statusDot}`} />
+            <span>{statusLabel}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="md:hidden p-2 rounded-xl text-[#1F2937] hover:bg-[#EAF8F1] transition-colors"
+            aria-label="Buka menu navigasi"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Dropdown */}
+      {mobileMenuOpen && (
+        <div className="md:hidden bg-white border-t border-[#E5E7EB] px-4 py-3 space-y-2 shadow-sm">
+          <a
+            href="#beranda"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+          >
+            Beranda
+          </a>
+          <a
+            href="#fitur"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+          >
+            Fitur
+          </a>
+          <Link
+            to="/dashboard/tentang"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+          >
+            Tentang
+          </Link>
+          <Link
+            to="/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2.5 rounded-full text-sm font-bold text-center bg-[#059669] hover:bg-[#047857] text-white"
+          >
+            Dashboard
+          </Link>
+        </div>
+      )}
     </header>
   );
 }

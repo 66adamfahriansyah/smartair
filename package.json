@@ -1,13 +1,33 @@
 {
   "name": "smartair-node",
   "private": true,
-  "version": "1.0.0",
-  "description": "SmartAir Node - IoT Air Quality Monitoring",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "SmartAir Node — Fullstack IoT Air Quality Monitoring (React, Express, TiDB Cloud, Vercel)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "install:frontend": "cd frontend && npm install",
-    "postinstall": "cd frontend && npm install",
-    "dev": "cd frontend && npm run dev",
-    "build": "cd frontend && npm run build",
-    "preview": "cd frontend && npm run preview"
+    "install:frontend": "npm --prefix frontend install",
+    "postinstall": "npm --prefix frontend install",
+    "dev": "node scripts/dev.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:api": "node backend/server.js",
+    "start": "node backend/server.js",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "db:migrate": "node database/migrate.js",
+    "db:migrate-legacy": "node database/migrate_legacy_data.js",
+    "db:check": "node database/check_connection.js",
+    "worker:mqtt": "node backend/workers/mqttBridge.js",
+    "test": "node --test backend/tests/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "mqtt": "^5.10.1",
+    "mysql2": "^3.12.0"
   }
 }

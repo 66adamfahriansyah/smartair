@@ -1,20 +1,30 @@
 import React from 'react';
 import {
-  Leaf,
-  Target,
+  BookOpen,
   Cpu,
   Layers,
   Users,
-  ArrowRight,
   ExternalLink,
-  BookOpen,
+  Info,
+  ShieldAlert,
   CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  Info
+  ArrowRight,
 } from 'lucide-react';
+import { SCIENTIFIC_PARAMETER_TABLE } from '../utils/constants';
+import { SkylineWaveAccent } from '../components/AtmosphereBg';
+import { useInViewOnce } from '../hooks/useMotion';
 
 export default function AboutPage() {
+  const [flowRef, flowVisible] = useInViewOnce({ threshold: 0.2 });
+
+  const pipelineFlow = [
+    { step: '01', title: 'Sensor', detail: 'GP2Y · MQ-135 · DHT22' },
+    { step: '02', title: 'ESP32', detail: 'Olahan JSON' },
+    { step: '03', title: 'Pengiriman Data', detail: 'HTTPS API / MQTT' },
+    { step: '04', title: 'Backend', detail: 'Express & Evaluasi' },
+    { step: '05', title: 'Penyimpanan', detail: 'TiDB Cloud' },
+    { step: '06', title: 'Dashboard', detail: 'Pantau Langsung' },
+  ];
   const teamMembers = [
     { nim: '2425600066', name: 'Adam Firmansyah' },
     { nim: '2425600071', name: 'Pandhora Salwaa' },
@@ -23,258 +33,286 @@ export default function AboutPage() {
     { nim: '2425600086', name: 'Winindra Eka' },
   ];
 
-  const parametersData = [
-    {
-      sensor: 'Sharp GP2Y1010AU0F',
-      param: 'Partikulat Debu / Estimasi PM2.5',
-      unit: 'µg/m³',
-      range: '0 – 15.5 µg/m³\n15.6 – 55.4 µg/m³\n55.5 – 150.0 µg/m³\n> 150.0 µg/m³',
-      status: 'Baik\nSedang\nTidak Sehat\nSangat Tinggi',
-      method: 'Photodiode inframerah (Optical Dust Scattering) mengukur pulsa LED 0.32 ms. Tegangan ADC dikonversi linear: Density = (V_out - V_clean) × K. Nilai bersifat estimasi sesaat (real-time).',
-      standard: 'Permen LHK No. 14 Tahun 2020 (Rentang kategori ISPU 24-jam PM2.5) & Bučar et al. (2020)',
-      refText: 'Bučar et al. (2020), Sensors 20(23):6707 & JOP v11i1.48688',
-      refUrl: 'https://doi.org/10.3390/s20236707'
-    },
-    {
-      sensor: 'MQ-135',
-      param: 'Respons Relatif Gas Reduksi/Oksidasi',
-      unit: 'Indeks (0–100) / ADC',
-      range: 'ADC 0 – 1500 (Indeks < 40)\nADC 1501 – 2500 (Indeks 40–70)\nADC > 2500 (Indeks > 70)',
-      status: 'Relatif Bersih\nRelatif Sedang\nRespons Tinggi\n(Indikator Relatif)',
-      method: 'Resistansi SnO2 terhadap gas (NH3, NOx, alkohol, benzena, asap, CO2). Ditampilkan sebagai indikator respons relatif atau ADC mentah karena belum melalui kurva kalibrasi konsentrasi gas spesifik di laboratorium terkontrol.',
-      standard: 'Karakterisasi Sensor Gas MOX & Techno (2024)',
-      refText: 'Penelitian MQ-135 Techno v25i2.24100',
-      refUrl: 'https://doi.org/10.30595/techno.v25i2.24100'
-    },
-    {
-      sensor: 'DHT22 (AM2302)',
-      param: 'Suhu Udara',
-      unit: '°C',
-      range: '20.5 – 30.0 °C\n30.1 – 35.0 °C\n< 20.5 atau > 35.0 °C',
-      status: 'Nyaman / Normal\nHangat\nDi Luar Kenyamanan',
-      method: 'Thermistor NTC terintegrasi. Ketidakpastian pengukuran diperluas U95 = ±0.46 °C pada rentang uji laboratorium.',
-      standard: 'SNI 03-6572-2001 (Kenyamanan Termal Bangunan Gedung) & Satya & Puspasari (2019)',
-      refText: 'Satya & Puspasari (2019), JIF 11(2):102-110',
-      refUrl: 'https://doi.org/10.25077/jif.11.2.102-110.2019'
-    },
-    {
-      sensor: 'DHT22 (AM2302)',
-      param: 'Kelembapan Relatif',
-      unit: '%RH',
-      range: '40 – 70 %RH\n< 40 %RH\n> 70 %RH',
-      status: 'Ideal / Nyaman\nKering\nLembap',
-      method: 'Polymer capacitor sensor. Ketidakpastian pengukuran diperluas U95 = ±2.3 %RH.',
-      standard: 'SNI 03-6572-2001 / ASHRAE Standard 55 & Satya & Puspasari (2019)',
-      refText: 'Satya & Puspasari (2019), JIF 11(2):102-110',
-      refUrl: 'https://doi.org/10.25077/jif.11.2.102-110.2019'
-    }
+  const hardwareList = [
+    { name: 'ESP32', detail: 'Mikrokontroler Wi-Fi dual-core untuk pembacaan ADC/digital & pengiriman JSON' },
+    { name: 'Sharp GP2Y1010AU0F', detail: 'Sensor debu optik inframerah (estimasi partikulat)' },
+    { name: 'MQ-135', detail: 'Sensor gas semikonduktor SnO2 (respons relatif)' },
+    { name: 'DHT22 (AM2302)', detail: 'Sensor suhu & kelembapan relatif digital 1-wire' },
   ];
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* 4 Cards Section matching Mockup 5 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        {/* Card 1: Mengenal SmartAir Node */}
-        <div className="bg-white/95 rounded-2xl p-5 border border-emerald-100 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Leaf className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Mengenal SmartAir Node</h3>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              SmartAir Node adalah proyek IoT untuk memantau kualitas udara khususnya PM2.5 secara real-time di lingkungan sekolah dan kampus. Dengan teknologi ESP32 dan sensor modern, sistem ini membantu Anda mengetahui kondisi udara dengan cepat dan mudah.
-            </p>
-          </div>
-          <div className="mt-4 pt-2">
-            <a
-              href="#cara-kerja"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all"
-            >
-              <span>Pelajari Cara Kerja</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
+    <div className="space-y-6 pb-16 lg:pb-8">
+      {/* Header Banner */}
+      <div className="bg-gradient-to-r from-[#059669] via-[#047857] to-[#065F46] rounded-3xl p-6 sm:p-8 text-white shadow-card relative overflow-hidden">
+        <SkylineWaveAccent className="absolute bottom-0 right-0 w-full sm:w-3/4 h-28 sm:h-36 text-white" />
+        <div className="relative z-10 max-w-3xl space-y-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold">
+            <Info className="w-3.5 h-3.5" />
+            Dokumentasi Sistem &amp; Landasan Ilmiah
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Tentang SmartAir Node
+          </h1>
+          <p className="text-xs sm:text-sm text-[#D1FAE5] leading-relaxed">
+            Sistem pemantauan kualitas udara berbasis IoT menggunakan mikrokontroler ESP32,
+            backend Node.js + Express, dan database TiDB Cloud untuk pemantauan lingkungan secara
+            transparan dan terstruktur.
+          </p>
         </div>
+      </div>
 
-        {/* Card 2: Tujuan Kami & Teknologi yang Digunakan */}
-        <div className="bg-white/95 rounded-2xl p-5 border border-emerald-100 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Target className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Tujuan Kami</h3>
-            </div>
-            <ul className="text-xs text-slate-600 space-y-1.5 mb-3">
-              <li className="flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                <span>Memberikan informasi kualitas udara secara real-time</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                <span>Meningkatkan kesadaran akan pentingnya udara bersih</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                <span>Mendorong lingkungan kampus yang lebih sehat</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="border-t border-emerald-50 pt-2.5">
-            <span className="text-[11px] font-bold text-slate-700 block mb-1.5 flex items-center gap-1">
-              <Cpu className="w-3 h-3 text-emerald-600" />
-              Teknologi yang Digunakan
-            </span>
-            <div className="flex flex-wrap gap-1">
-              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">ESP32</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">PMS5003 / Sharp GP2Y1010AU0F</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">DHT22</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">MQTT</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Cara Kerja Sistem */}
-        <div id="cara-kerja" className="bg-white/95 rounded-2xl p-5 border border-emerald-100 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Layers className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Cara Kerja Sistem</h3>
-            </div>
-            <div className="flex items-center justify-between gap-1 my-3 text-center">
-              {/* Step 1 */}
-              <div className="flex-1 flex flex-col items-center">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 mb-1">
-                  <div className="w-4 h-4 rounded-sm bg-slate-400" />
-                </div>
-                <span className="text-[10px] font-bold text-slate-700 leading-tight">Sensor</span>
-                <span className="text-[9px] text-slate-400">Membaca Udara</span>
-              </div>
-              <span className="text-emerald-500 font-bold text-xs">→</span>
-
-              {/* Step 2 */}
-              <div className="flex-1 flex flex-col items-center">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-1">
-                  <Cpu className="w-4 h-4" />
-                </div>
-                <span className="text-[10px] font-bold text-slate-700 leading-tight">ESP32</span>
-                <span className="text-[9px] text-slate-400">Mengolah Data</span>
-              </div>
-              <span className="text-emerald-500 font-bold text-xs">→</span>
-
-              {/* Step 3 */}
-              <div className="flex-1 flex flex-col items-center">
-                <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 mb-1">
-                  <ExternalLink className="w-4 h-4" />
-                </div>
-                <span className="text-[10px] font-bold text-slate-700 leading-tight">Kirim ke</span>
-                <span className="text-[9px] text-slate-400">Dashboard</span>
-              </div>
-            </div>
-          </div>
-          <p className="text-[11px] text-slate-500 border-t border-emerald-50 pt-2">
-            Protokol MQTT mengirimkan JSON payload melalui broker HiveMQ ke frontend web dan MySQL.
+      {/* Top Info Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card space-y-2.5">
+          <h2 className="font-bold text-[#1F2937] text-sm flex items-center gap-2">
+            <Info className="w-4 h-4 text-[#059669]" />
+            Apa itu SmartAir Node?
+          </h2>
+          <p className="text-xs text-[#4B5563] leading-relaxed">
+            SmartAir Node adalah sistem monitoring kualitas udara berbasis IoT yang dirancang untuk
+            mengamati tren perubahan partikulat debu, respons gas, suhu, dan kelembapan di
+            lingkungan kampus dan sekolah.
           </p>
         </div>
 
-        {/* Card 4: Tim Pengembang */}
-        <div className="bg-white/95 rounded-2xl p-5 border border-emerald-100 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Users className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-bold text-slate-800 text-sm">Tim Pengembang</h3>
-            </div>
-            <p className="text-[11px] font-semibold text-emerald-700 mb-2.5">
-              Kelompok 5 - 2 TRI C
+        <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card space-y-2.5">
+          <h2 className="font-bold text-[#1F2937] text-sm flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-[#059669]" />
+            Perangkat Keras &amp; Sensor
+          </h2>
+          <ul className="space-y-1.5 text-xs text-[#4B5563]">
+            {hardwareList.map((hw) => (
+              <li key={hw.name} className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0 mt-0.5" />
+                <span>
+                  <b className="text-[#1F2937]">{hw.name}:</b> {hw.detail}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card space-y-2.5">
+          <h2 className="font-bold text-[#1F2937] text-sm flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[#059669]" />
+            Alur Kerja Sistem
+          </h2>
+          <div className="space-y-2 text-xs text-[#4B5563]">
+            <p className="flex items-center gap-1.5">
+              <span className="font-bold text-[#059669]">1.</span> Sensor membaca sinyal fisik lingkungan.
             </p>
-            <ul className="text-xs text-slate-700 space-y-1 font-mono">
-              {teamMembers.map((member) => (
-                <li key={member.nim} className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400">{member.nim}</span>
-                  <span className="font-sans font-medium text-slate-800">{member.name}</span>
+            <p className="flex items-center gap-1.5">
+              <span className="font-bold text-[#059669]">2.</span> ESP32 mengolah sinyal menjadi JSON.
+            </p>
+            <p className="flex items-center gap-1.5">
+              <span className="font-bold text-[#059669]">3.</span> Data dikirim via HTTPS API / MQTT.
+            </p>
+            <p className="flex items-center gap-1.5">
+              <span className="font-bold text-[#059669]">4.</span> Express menyimpan ke TiDB Cloud &amp; mengevaluasi peringatan.
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card flex flex-col justify-between space-y-2">
+          <div>
+            <h2 className="font-bold text-[#1F2937] text-sm flex items-center gap-2 mb-1">
+              <Users className="w-4 h-4 text-[#059669]" />
+              Tim Pengembang
+            </h2>
+            <p className="text-[11px] font-bold text-[#047857] mb-2">Kelompok 5 — 2 TRI C</p>
+            <ul className="space-y-1 text-xs">
+              {teamMembers.map((m) => (
+                <li key={m.nim} className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono text-[#6B7280]">{m.nim}</span>
+                  <span className="font-semibold text-[#1F2937]">{m.name}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="text-[10px] text-slate-400 border-t border-emerald-50 pt-2 text-right">
+          <p className="text-[10px] text-[#6B7280] pt-2 border-t border-[#E5E7EB]/70 text-right">
             Politeknik Elektronika Negeri Surabaya
+          </p>
+        </div>
+      </div>
+
+      {/* Visualisasi Alur Data Sensor (Sequential One-Time Green Signal) */}
+      <div
+        ref={flowRef}
+        className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5E7EB] shadow-card space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-extrabold text-[#1F2937]">
+              Visualisasi Alur Data Sensor ke Dashboard
+            </h2>
+            <p className="text-xs text-[#6B7280]">
+              Rangkaian proses aktual mulai dari pembacaan sinyal lingkungan hingga penyajian data historis
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF8F1] border border-[#D1FAE5] text-[11px] font-bold text-[#047857]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
+            6 Tahap Pemrosesan
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-stretch">
+          {pipelineFlow.map((node, index) => (
+            <div key={node.step} className="relative flex items-center">
+              <div
+                style={{ transitionDelay: `${index * 110}ms` }}
+                className={`w-full h-full rounded-xl p-3 border transition-all duration-500 ease-out motion-reduce:transition-none motion-reduce:transform-none motion-reduce:opacity-100 ${
+                  flowVisible
+                    ? 'opacity-100 translate-y-0 bg-[#F5FBF7] border-[#D1FAE5]'
+                    : 'opacity-0 translate-y-2 bg-white border-[#E5E7EB]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 mb-1.5">
+                  <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-[#059669] text-white font-mono text-[10px] font-bold">
+                    {node.step}
+                  </span>
+                  <span
+                    style={{ transitionDelay: `${index * 110 + 180}ms` }}
+                    className={`w-2 h-2 rounded-full transition-colors duration-300 motion-reduce:transition-none ${
+                      flowVisible ? 'bg-[#10B981]' : 'bg-slate-200'
+                    }`}
+                  />
+                </div>
+                <p className="text-xs font-extrabold text-[#1F2937] leading-tight">{node.title}</p>
+                <p className="text-[11px] text-[#047857] font-medium mt-0.5 leading-snug">{node.detail}</p>
+              </div>
+
+              {index < pipelineFlow.length - 1 && (
+                <div
+                  aria-hidden="true"
+                  className="hidden lg:flex items-center justify-center w-3 shrink-0 -mr-3 z-10 pointer-events-none"
+                >
+                  <span
+                    style={{ transitionDelay: `${index * 110 + 140}ms` }}
+                    className={`block h-[2px] w-full bg-[#10B981] origin-left transition-transform duration-300 motion-reduce:transition-none motion-reduce:scale-x-100 ${
+                      flowVisible ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Pemisahan 3 Tingkat Interpretasi Data & Keterbatasan */}
+      <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-card space-y-4">
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="w-5 h-5 text-[#F59E0B]" />
+          <h2 className="text-lg font-extrabold text-[#1F2937]">
+            Pemisahan Pembacaan Sensor, Estimasi Konversi, dan Standar Tervalidasi
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-[#F5FBF7] border border-[#D1FAE5]">
+            <span className="text-[10px] font-extrabold uppercase text-[#059669]">Tingkat 1</span>
+            <h3 className="font-bold text-[#1F2937] text-sm mt-0.5 mb-1.5">
+              Nilai Pembacaan Sensor Mentah
+            </h3>
+            <p className="text-[#4B5563] leading-relaxed">
+              Sinyal listrik langsung dari perangkat keras, seperti tegangan analog Sharp GP2Y,
+              nilai ADC 12-bit (0–4095) pada MQ-135, atau keluaran digital DHT22 sebelum konversi
+              lebih lanjut.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#F5FBF7] border border-[#D1FAE5]">
+            <span className="text-[10px] font-extrabold uppercase text-[#059669]">Tingkat 2</span>
+            <h3 className="font-bold text-[#1F2937] text-sm mt-0.5 mb-1.5">
+              Estimasi Hasil Konversi
+            </h3>
+            <p className="text-[#4B5563] leading-relaxed">
+              Nilai turunan memakai kurva datasheet pabrikan (mis. estimasi µg/m³ Sharp GP2Y atau
+              indeks relatif 0–100 MQ-135). Nilai ini berguna memantau perubahan tren, tetapi belum
+              setara alat ukur referensi terkalibrasi.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#F5FBF7] border border-[#D1FAE5]">
+            <span className="text-[10px] font-extrabold uppercase text-[#059669]">Tingkat 3</span>
+            <h3 className="font-bold text-[#1F2937] text-sm mt-0.5 mb-1.5">
+              Kategori Standar Tervalidasi
+            </h3>
+            <p className="text-[#4B5563] leading-relaxed">
+              Kategori resmi (seperti ISPU Permen LHK No. 14/2020 rata-rata 24 jam atau WHO AQG
+              2021) hanya ditetapkan bila perangkat telah dikalibrasi kolokasi. Jika belum, dashboard
+              menandai status <b>Perlu Kalibrasi</b>.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Decorative Skyline Banner matching mockup bottom */}
-      <div className="relative h-14 w-full rounded-2xl overflow-hidden bg-gradient-to-r from-emerald-100 via-green-100 to-emerald-200 flex items-end justify-center opacity-80">
-        <svg className="w-full h-10 text-emerald-600 opacity-30" viewBox="0 0 1200 120" preserveAspectRatio="none">
-          <path d="M0,120 L0,70 L40,70 L40,40 L60,40 L60,70 L90,70 L90,20 L110,20 L110,70 L140,70 L140,50 L160,50 L160,70 L200,70 L200,30 L230,30 L230,70 L280,70 L280,10 L300,10 L300,70 L340,70 L340,60 L360,60 L360,70 L400,70 L400,25 L420,25 L420,70 L500,70 L500,45 L520,45 L520,70 L600,70 L600,15 L620,15 L620,70 L700,70 L700,55 L720,55 L720,70 L800,70 L800,35 L820,35 L820,70 L900,70 L900,40 L930,40 L930,70 L1000,70 L1000,20 L1020,20 L1020,70 L1100,70 L1100,60 L1120,60 L1120,70 L1200,70 L1200,120 Z" fill="currentColor" />
-        </svg>
-      </div>
-
-      {/* Scientific Reference Section (Section 5 from prompt) */}
-      <div className="bg-white/95 rounded-2xl p-6 sm:p-8 border border-emerald-100 shadow-card space-y-6">
+      {/* Scientific Reference Table */}
+      <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-card space-y-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold mb-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF8F1] border border-[#D1FAE5] text-[#047857] text-xs font-bold mb-2">
             <BookOpen className="w-3.5 h-3.5" />
-            Landasan Teori & Standar Mutu
-          </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">
-            Dasar Penentuan Parameter Sensor
+            Referensi Ilmiah &amp; Regulasi Resmi
+          </span>
+          <h2 className="text-xl font-extrabold text-[#1F2937]">
+            Tabel Parameter Sensor &amp; Dasar Penilaian
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-3xl leading-relaxed">
-            Sistem SmartAir Node menggunakan sensor berbiaya rendah (low-cost sensors). Untuk menjaga transparansi ilmiah, tabel berikut merinci karakteristik pengukuran, metode konversi, batasan kalibrasi, serta referensi baku mutu lingkungan yang digunakan sebagai dasar logika program.
+          <p className="text-xs text-[#6B7280] mt-1">
+            Seluruh rentang nilai, keterbatasan sensor berbiaya rendah, dan tautan sumber dapat diverifikasi langsung melalui referensi resmi di bawah ini.
           </p>
         </div>
 
-        {/* Responsive Scientific Parameter Table */}
-        <div className="overflow-x-auto rounded-xl border border-emerald-100 shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-[#E5E7EB]">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-emerald-50/90 text-slate-700 font-bold border-b border-emerald-200">
+            <thead className="bg-[#F5FBF7] text-[#1F2937] font-bold border-b border-[#D1FAE5]">
               <tr>
-                <th className="py-3 px-3.5">Nama Sensor</th>
-                <th className="py-3 px-3">Parameter yang Diukur</th>
-                <th className="py-3 px-2 text-center">Satuan</th>
-                <th className="py-3 px-3">Rentang Nilai / Ambang Batas</th>
-                <th className="py-3 px-3">Kategori Status</th>
-                <th className="py-3 px-4">Metode Pengukuran / Kalibrasi</th>
-                <th className="py-3 px-3">Dasar Ilmiah / Standar</th>
-                <th className="py-3 px-3.5">Referensi & Tautan</th>
+                <th className="py-3 px-3.5">Nama Parameter</th>
+                <th className="py-3 px-3">Sensor</th>
+                <th className="py-3 px-3">Satuan</th>
+                <th className="py-3 px-3">Rentang Nilai</th>
+                <th className="py-3 px-3">Kategori / Interpretasi</th>
+                <th className="py-3 px-3.5">Dasar Penilaian</th>
+                <th className="py-3 px-3.5">Referensi</th>
+                <th className="py-3 px-3.5">Tautan Sumber</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-emerald-100/80 bg-white">
-              {parametersData.map((item, idx) => (
-                <tr key={idx} className="hover:bg-emerald-50/30 transition-colors align-top">
-                  <td className="py-3.5 px-3.5 font-bold text-slate-800 whitespace-nowrap">
-                    {item.sensor}
+            <tbody className="divide-y divide-[#E5E7EB]/70 bg-white">
+              {SCIENTIFIC_PARAMETER_TABLE.map((row) => (
+                <tr key={row.parameter} className="align-top hover:bg-[#F5FBF7]">
+                  <td className="py-3.5 px-3.5 font-bold text-[#1F2937] min-w-[140px]">
+                    {row.parameter}
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-emerald-800">
-                    {item.param}
+                  <td className="py-3.5 px-3 font-semibold text-[#047857] whitespace-nowrap">
+                    {row.sensor}
                   </td>
-                  <td className="py-3.5 px-2 text-center font-mono font-bold text-slate-600">
-                    {item.unit}
+                  <td className="py-3.5 px-3 font-mono text-[11px] text-[#374151]">
+                    {row.unit}
                   </td>
-                  <td className="py-3.5 px-3 whitespace-pre-line font-mono text-slate-700 text-[11px] leading-relaxed">
-                    {item.range}
+                  <td className="py-3.5 px-3 whitespace-pre-line font-mono text-[11px] text-[#374151] min-w-[170px]">
+                    {row.range}
                   </td>
-                  <td className="py-3.5 px-3 whitespace-pre-line font-medium text-slate-700 text-[11px] leading-relaxed">
-                    {item.status}
+                  <td className="py-3.5 px-3 whitespace-pre-line text-[11px] text-[#374151] min-w-[180px]">
+                    {row.interpretation}
                   </td>
-                  <td className="py-3.5 px-4 text-slate-600 text-[11px] leading-relaxed min-w-[200px]">
-                    {item.method}
+                  <td className="py-3.5 px-3.5 text-[11px] text-[#4B5563] leading-relaxed min-w-[200px]">
+                    {row.basis}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-700 font-medium text-[11px] leading-relaxed">
-                    {item.standard}
+                  <td className="py-3.5 px-3.5 text-[11px] font-medium text-[#1F2937] min-w-[160px]">
+                    {row.reference}
                   </td>
-                  <td className="py-3.5 px-3.5 text-[11px] whitespace-nowrap">
-                    <a
-                      href={item.refUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-800 hover:underline font-semibold"
-                    >
-                      <span>Lihat Sumber</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                    <span className="block text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]" title={item.refText}>
-                      {item.refText}
-                    </span>
+                  <td className="py-3.5 px-3.5 text-[11px] space-y-1.5 min-w-[150px]">
+                    {row.links.map((link) => (
+                      <a
+                        key={link.url}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-[#059669] hover:text-[#065F46] hover:underline font-semibold"
+                      >
+                        <span>{link.label}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
+                    ))}
                   </td>
                 </tr>
               ))}
@@ -282,37 +320,20 @@ export default function AboutPage() {
           </table>
         </div>
 
-        {/* Critical Scientific Clarifications & Notes */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-emerald-50 text-xs">
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-            <h4 className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-emerald-600 shrink-0" />
-              Estimasi Partikulat Sharp GP2Y
-            </h4>
-            <p className="text-slate-600 leading-relaxed text-[11px]">
-              Sensor memanfaatkan hamburan optik debu. Kategori ISPU PM2.5 menurut Permen LHK No. 14 Tahun 2020 berbasis rata-rata konsentrasi 24 jam. Nilai yang ditampilkan pada sistem ini adalah pembacaan sesaat (instantaneous estimate) untuk pemantauan tren dan tidak menggantikan stasiun monitoring referensi (BAM/TEOM).
-            </p>
+        {/* Rujukan tambahan Permen LHK 14/2020 */}
+        <div className="p-4 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5] text-[11px] text-[#4B5563] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <b className="text-[#1F2937]">Regulasi Nasional ISPU:</b> Peraturan Menteri Lingkungan Hidup dan Kehutanan Republik Indonesia Nomor P.14/MENLHK/SETJEN/KUM.1/7/2020 tentang Indeks Standar Pencemar Udara (ditetapkan 13 Juli 2020, Berita Negara RI Tahun 2020 Nomor 774).
           </div>
-
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-            <h4 className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-emerald-600 shrink-0" />
-              Karakteristik Sensor MQ-135
-            </h4>
-            <p className="text-slate-600 leading-relaxed text-[11px]">
-              MQ-135 adalah sensor semikonduktor oksida logam dengan selektivitas gas luas (cross-sensitivity). Nilai tidak diklaim sebagai ppm gas tunggal tanpa kalibrasi gas chamber bersertifikat, melainkan sebagai indikator respons relatif sensor terhadap perubahan lingkungan sekitar.
-            </p>
-          </div>
-
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-            <h4 className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-emerald-600 shrink-0" />
-              Kenyamanan Lingkungan DHT22
-            </h4>
-            <p className="text-slate-600 leading-relaxed text-[11px]">
-              Berdasarkan studi ketidakpastian Satya & Puspasari (2019), DHT22 memiliki ketidakpastian ~±0.5 °C dan ~±2.3 %RH. Kategori kondisi suhu/kelembapan mengacu pada standar kenyamanan termal ruangan tropis SNI 03-6572-2001, bukan ukuran langsung polusi kimia udara.
-            </p>
-          </div>
+          <a
+            href="https://peraturan.bpk.go.id/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[#059669] hover:text-[#047857] font-bold hover:underline shrink-0"
+          >
+            <span>JDIH BPK RI</span>
+            <ArrowRight className="w-3 h-3" />
+          </a>
         </div>
       </div>
     </div>

@@ -1,270 +1,214 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import mqtt from 'mqtt';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
+import { DashboardAtmosphere } from './components/AtmosphereBg';
 import LandingPage from './pages/LandingPage';
 import MonitoringPage from './pages/MonitoringPage';
 import HistoryPage from './pages/HistoryPage';
-import SettingsPage from './pages/SettingsPage';
+import MapPage from './pages/MapPage';
+import NotificationsPage from './pages/NotificationsPage';
 import AboutPage from './pages/AboutPage';
-import { fetchLatestTelemetry, fetchMqttSettings, postTelemetryData } from './services/api';
-import { DEFAULT_SETTINGS } from './utils/constants';
+import SettingsPage from './pages/SettingsPage';
+import { fetchHealthStatus, fetchLatestTelemetry } from './services/api';
+import { DEFAULT_SYSTEM_SETTINGS, formatDateTimeId } from './utils/constants';
 
 function AppContent() {
   const location = useLocation();
   const isDashboard = location.pathname.startsWith('/dashboard');
 
+  const [selectedDeviceId, setSelectedDeviceId] = useState('all');
+  const [selectedRange, setSelectedRange] = useState('24h');
+  const rangeInitializedRef = useRef(false);
+
   const [latestData, setLatestData] = useState(null);
+  const [indexMeta, setIndexMeta] = useState(null);
   const [historyPoints, setHistoryPoints] = useState([]);
-  const [isDeviceOnline, setIsDeviceOnline] = useState(false);
-  const [isMqttConnected, setIsMqttConnected] = useState(false);
-  const [lastSeenTime, setLastSeenTime] = useState('');
+  const [devices, setDevices] = useState([]);
+  const [activeDevice, setActiveDevice] = useState(null);
+  const [deviceStatus, setDeviceStatus] = useState({ status: 'unknown', label: 'Belum Ada Data', online: false });
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [settingsSummary, setSettingsSummary] = useState(DEFAULT_SYSTEM_SETTINGS);
+  const [healthStatus, setHealthStatus] = useState(null);
 
-  // Pengaturan MQTT dari localStorage atau default
-  const [mqttSettings, setMqttSettings] = useState(() => {
+  const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+  const [telemetryError, setTelemetryError] = useState('');
+  const [telemetryErrorCode, setTelemetryErrorCode] = useState('');
+
+  const loadData = useCallback(async (overrideRange = null, overrideDeviceId = null) => {
+    const activeRange = overrideRange ?? selectedRange;
+    const activeDev = overrideDeviceId ?? selectedDeviceId;
+    setLoadingTelemetry(true);
+
     try {
-      const saved = localStorage.getItem('smartair_mqtt_settings');
-      if (saved) return JSON.parse(saved);
-    } catch (_) {}
-    return DEFAULT_SETTINGS;
-  });
+      const [telemetryRes, healthRes] = await Promise.all([
+        fetchLatestTelemetry({ deviceId: activeDev, range: activeRange }),
+        fetchHealthStatus().catch(() => null),
+      ]);
 
-  const clientRef = useRef(null);
-  const lastMsgTimeRef = useRef(0);
-
-  // 1. Fetch data awal dari MySQL (jika backend tersedia)
-  const loadLatestFromDb = async () => {
-    try {
-      const res = await fetchLatestTelemetry();
-      if (res && res.latest) {
-        setLatestData(res.latest);
-        setIsDeviceOnline(Boolean(res.device_online));
-        if (res.latest.waktu) {
-          const t = new Date(res.latest.waktu.replace(' ', 'T'));
-          setLastSeenTime(t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB');
-        }
+      if (healthRes) {
+        setHealthStatus(healthRes);
       }
-      if (res && res.history && Array.isArray(res.history)) {
-        setHistoryPoints(res.history);
+
+      if (telemetryRes) {
+        const serverLatest = telemetryRes.latest || null;
+        setLatestData(serverLatest);
+        setIndexMeta(telemetryRes.index_meta || null);
+        setHistoryPoints(Array.isArray(telemetryRes.history) ? telemetryRes.history : []);
+        setDevices(Array.isArray(telemetryRes.devices) ? telemetryRes.devices : []);
+        setActiveDevice(telemetryRes.device || null);
+        setDeviceStatus(telemetryRes.device_status || { status: 'unknown', label: 'Belum Ada Data', online: false });
+        setUnreadNotifications(Number(telemetryRes.unread_notifications || 0));
+
+        if (telemetryRes.settings_summary) {
+          setSettingsSummary((prev) => ({ ...prev, ...telemetryRes.settings_summary }));
+          if (!rangeInitializedRef.current && telemetryRes.settings_summary.default_chart_range) {
+            rangeInitializedRef.current = true;
+            setSelectedRange(telemetryRes.settings_summary.default_chart_range);
+          }
+        }
+        setTelemetryError('');
+        setTelemetryErrorCode('');
       }
     } catch (err) {
-      // Backend offline atau Vercel static
+      const healthFallback = await fetchHealthStatus().catch(() => null);
+      if (healthFallback) {
+        setHealthStatus(healthFallback);
+      }
+      setTelemetryError(err.message || 'Gagal menghubungi backend API.');
+      setTelemetryErrorCode(err.code || '');
+    } finally {
+      setLoadingTelemetry(false);
     }
+  }, [selectedRange, selectedDeviceId]);
+
+  // Polling sesuai interval yang dikonfigurasi pada database (Pengaturan)
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (telemetryErrorCode === 'DB_NOT_CONFIGURED') {
+      return undefined;
+    }
+    const intervalMs = Math.max(5000, (Number(settingsSummary.refresh_interval_sec) || 10) * 1000);
+    const timer = setInterval(() => {
+      loadData();
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [loadData, settingsSummary.refresh_interval_sec, telemetryErrorCode]);
+
+  const handleRangeChange = (nextRange) => {
+    rangeInitializedRef.current = true;
+    setSelectedRange(nextRange);
+    loadData(nextRange, selectedDeviceId);
   };
 
-  useEffect(() => {
-    loadLatestFromDb();
-    const interval = setInterval(() => {
-      const now = Date.now();
-      if (now - lastMsgTimeRef.current > 12000) {
-        loadLatestFromDb();
-      }
-      if (lastMsgTimeRef.current > 0 && now - lastMsgTimeRef.current > 15000) {
-        setIsDeviceOnline(false);
-      }
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // 2. Load pengaturan MQTT dari backend / sync localStorage
-  useEffect(() => {
-    let isMounted = true;
-    fetchMqttSettings()
-      .then(res => {
-        if (isMounted && res && res.settings) {
-          setMqttSettings(res.settings);
-          try {
-            localStorage.setItem('smartair_mqtt_settings', JSON.stringify(res.settings));
-          } catch (_) {}
-        }
-      })
-      .catch(() => {});
-    return () => { isMounted = false; };
-  }, []);
-
-  // 3. Koneksi MQTT WebSocket Real-time
-  useEffect(() => {
-    let isSubscribed = true;
-
-    const host = mqttSettings.broker_host || DEFAULT_SETTINGS.broker_host;
-    const wsPort = mqttSettings.websocket_port || DEFAULT_SETTINGS.websocket_port;
-    const topic = mqttSettings.topic_subscribe || DEFAULT_SETTINGS.topic_subscribe;
-    const clientId = (mqttSettings.client_id || 'smartair_web') + '_' + Math.random().toString(16).slice(2, 8);
-
-    if (clientRef.current) {
-      clientRef.current.end(true);
-    }
-
-    const brokerUrl = `wss://${host}:${wsPort}/mqtt`;
-    const client = mqtt.connect(brokerUrl, {
-      clientId,
-      reconnectPeriod: 4000,
-      connectTimeout: 8000,
-      username: mqttSettings.username || undefined,
-      password: mqttSettings.password && mqttSettings.password !== '••••••••' ? mqttSettings.password : undefined
-    });
-
-    client.on('connect', () => {
-      if (!isSubscribed) return;
-      setIsMqttConnected(true);
-      client.subscribe(topic, (err) => {
-        if (err) {
-          console.error('MQTT subscribe error:', err);
-        }
-      });
-    });
-
-    client.on('reconnect', () => {
-      if (!isSubscribed) return;
-      setIsMqttConnected(false);
-    });
-
-    client.on('close', () => {
-      if (!isSubscribed) return;
-      setIsMqttConnected(false);
-    });
-
-    client.on('error', (err) => {
-      console.error('MQTT Client Error:', err);
-      if (!isSubscribed) return;
-      setIsMqttConnected(false);
-    });
-
-    client.on('message', async (recvTopic, message) => {
-      if (!isSubscribed) return;
-      if (recvTopic !== topic) return;
-
-      try {
-        const rawPayload = message.toString();
-        const data = JSON.parse(rawPayload);
-
-        lastMsgTimeRef.current = Date.now();
-        setIsDeviceOnline(true);
-        const now = new Date();
-        const timeLabel = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-        setLastSeenTime(timeLabel);
-
-        const formatted = {
-          ...data,
-          waktu: now.toISOString().replace('T', ' ').slice(0, 19),
-          jam: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-        };
-        setLatestData(formatted);
-
-        setHistoryPoints(prev => {
-          const next = [...prev, formatted];
-          return next.length > 60 ? next.slice(next.length - 60) : next;
-        });
-
-        postTelemetryData(data).catch(() => {});
-      } catch (err) {
-        console.error('Gagal memproses pesan MQTT:', err);
-      }
-    });
-
-    clientRef.current = client;
-
-    return () => {
-      isSubscribed = false;
-      if (clientRef.current) {
-        clientRef.current.end(true);
-        clientRef.current = null;
-      }
-    };
-  }, [mqttSettings.broker_host, mqttSettings.websocket_port, mqttSettings.topic_subscribe]);
-
-  const handleSettingsUpdated = (newSettings) => {
-    setMqttSettings(newSettings);
-    try {
-      localStorage.setItem('smartair_mqtt_settings', JSON.stringify(newSettings));
-    } catch (_) {}
+  const handleDeviceChange = (nextDeviceId) => {
+    setSelectedDeviceId(nextDeviceId);
+    loadData(selectedRange, nextDeviceId);
   };
+
+  const handleSettingsSaved = (newSettings) => {
+    setSettingsSummary((prev) => ({ ...prev, ...newSettings }));
+    loadData();
+  };
+
+  const lastUpdateText = latestData?.measured_at
+    ? `Update ${formatDateTimeId(latestData.measured_at)}`
+    : 'Menunggu data sensor...';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f2faf5] text-slate-800 font-sans selection:bg-emerald-500 selection:text-white">
-      {/* 
-        Ketentuan Navigasi (Bagian 3):
-        - Pada Landing Page: HANYA menampilkan Header atas (2 menu: Landing Page & Dashboard Monitoring).
-        - Pada Dashboard: HANYA menampilkan Sidebar di sebelah kiri (4 menu: Monitoring, Riwayat Data, Pengaturan, Tentang).
-        - Header Landing Page TIDAK ditampilkan di Dashboard!
-      */}
+    <div
+      className="min-h-screen flex flex-col font-sans relative bg-[#EAF8F1] text-[#1F2937]"
+    >
+      {isDashboard && <DashboardAtmosphere />}
       {!isDashboard ? (
-        <Header
-          isDeviceOnline={isDeviceOnline}
-          isMqttConnected={isMqttConnected}
-        />
+        <Header deviceStatus={deviceStatus} />
       ) : (
         <Sidebar
-          isDeviceOnline={isDeviceOnline}
-          isMqttConnected={isMqttConnected}
-          lastUpdateText={lastSeenTime ? `Terakhir update ${lastSeenTime}` : 'Menunggu data...'}
+          deviceStatus={deviceStatus}
+          lastUpdateText={lastUpdateText}
+          unreadNotifications={unreadNotifications}
         />
       )}
 
-      {/* Main Content Area */}
-      <main className={`flex-1 ${isDashboard ? 'lg:pl-64 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full transition-all' : ''}`}>
+      <main
+        className={`relative z-10 flex-1 ${
+          isDashboard
+            ? `lg:pl-64 ${settingsSummary.display_density === 'compact' ? 'p-3 sm:p-5' : 'p-4 sm:p-6 lg:p-8'} max-w-[1440px] mx-auto w-full`
+            : ''
+        }`}
+      >
         <Routes>
-          {/* Landing Page Route */}
           <Route
             path="/"
             element={
               <LandingPage
                 latestData={latestData}
-                isDeviceOnline={isDeviceOnline}
+                deviceStatus={deviceStatus}
               />
             }
           />
 
-          {/* Dashboard Routes dengan Sidebar Kiri */}
           <Route
-            path="/dashboard/monitoring"
+            path="/dashboard"
             element={
               <MonitoringPage
                 latestData={latestData}
+                indexMeta={indexMeta}
                 historyPoints={historyPoints}
-                isDeviceOnline={isDeviceOnline}
-                isMqttConnected={isMqttConnected}
-                lastSeenTime={lastSeenTime}
-                mqttTopic={mqttSettings.topic_subscribe}
+                devices={devices}
+                activeDevice={activeDevice}
+                selectedDeviceId={selectedDeviceId}
+                onChangeDeviceId={handleDeviceChange}
+                selectedRange={selectedRange}
+                onChangeRange={handleRangeChange}
+                deviceStatus={deviceStatus}
+                healthStatus={healthStatus}
+                loading={loadingTelemetry}
+                error={telemetryError}
+                errorCode={telemetryErrorCode}
+                onRefresh={() => loadData()}
               />
             }
           />
 
+          <Route path="/dashboard/monitoring" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard/riwayat" element={<HistoryPage />} />
+          <Route path="/dashboard/peta" element={<MapPage />} />
           <Route
-            path="/dashboard/riwayat"
-            element={<HistoryPage />}
+            path="/dashboard/notifikasi"
+            element={<NotificationsPage onUnreadCountChange={setUnreadNotifications} />}
           />
-
+          <Route path="/dashboard/tentang" element={<AboutPage />} />
           <Route
             path="/dashboard/pengaturan"
             element={
               <SettingsPage
-                isMqttConnected={isMqttConnected}
-                lastSeenTime={lastSeenTime}
-                onSettingsUpdated={handleSettingsUpdated}
+                healthStatus={healthStatus}
+                onSettingsSaved={handleSettingsSaved}
               />
             }
           />
 
-          <Route
-            path="/dashboard/tentang"
-            element={<AboutPage />}
-          />
-
-          {/* Redirects */}
-          <Route path="/dashboard" element={<Navigate to="/dashboard/monitoring" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
 
-      {/* Footer */}
-      <footer className={`${isDashboard ? 'lg:pl-64' : ''} bg-white/70 border-t border-emerald-100 py-6 px-4 text-center text-xs text-slate-500 mt-auto`}>
+      <footer
+        className={`relative z-10 ${
+          isDashboard
+            ? 'lg:pl-64 hidden lg:block bg-white/90 backdrop-blur-md border-t border-[#E5E7EB]'
+            : 'bg-white border-t border-[#D1FAE5]'
+        } py-5 px-4 text-xs text-[#6B7280] mt-auto`}
+      >
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-700">SmartAir Node</span>
-            <span>— Sistem Monitoring Kualitas Udara Berbasis IoT</span>
+            <span className="font-extrabold text-[#065F46]">
+              SmartAir Node
+            </span>
+            <span>— Monitoring Kualitas Udara IoT</span>
           </div>
           <div>
             <span>Kelompok 5 • 2 TRI C • Politeknik Elektronika Negeri Surabaya</span>
@@ -276,13 +220,8 @@ function AppContent() {
 }
 
 export default function App() {
-  // Dukungan otomatis basename untuk Apache subfolder (misal /smartair_node) maupun root domain (Vercel)
-  const basename = typeof window !== 'undefined' && window.location.pathname.startsWith('/smartair_node')
-    ? '/smartair_node'
-    : '';
-
   return (
-    <BrowserRouter basename={basename}>
+    <BrowserRouter>
       <AppContent />
     </BrowserRouter>
   );
