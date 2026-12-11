@@ -6,8 +6,6 @@ import {
   CloudFog,
   Thermometer,
   Droplets,
-  CheckCircle2,
-  WifiOff,
   Radio,
 } from 'lucide-react';
 import {
@@ -413,7 +411,7 @@ export default function MonitoringPage({
             }
             aria-label={`Status perangkat: ${statusLabel}`}
           >
-            <span className={`status-dot ${statusDotClass}`} aria-hidden="true" />
+            <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
             <span>{statusLabel === 'Menunggu Data' ? 'Menunggu Data' : `Perangkat ${statusLabel}`}</span>
           </div>
 
@@ -484,12 +482,11 @@ export default function MonitoringPage({
           />
         ))}
 
-      {/* Main Mockup Grid: Left 9 Cols (Gauge + 2x2 Sensors + Chart) | Right 3 Cols (Status & Koneksi) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-9 space-y-5">
+      {/* Main Full-Width Content: Top Row (Gauge + 2x2 Sensors), Chart, System Strip, Map */}
+      <div className="space-y-5">
           {/* Top Row: Ring Gauge + 2x2 Sensor Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-4">
               <PollutionGauge
                 indexMeta={indexMeta}
                 pm25Val={pm25Val}
@@ -499,7 +496,7 @@ export default function MonitoringPage({
               />
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* 1. PM2.5 */}
               <div
                 className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between transition-colors ${
@@ -735,60 +732,19 @@ export default function MonitoringPage({
               )}
             </div>
           </section>
-        </div>
 
-        {/* Right 3 Cols: Status Perangkat + Koneksi Sistem (Matching Mockup Right Column) */}
-        <aside className="xl:col-span-3 space-y-4">
-          <div className="bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card text-center space-y-3">
-            <h2 className="text-sm font-bold text-[#14281D] text-left">Status Perangkat</h2>
-
-            <div className="py-3 flex flex-col items-center">
-              <div
-                className={`w-14 h-14 rounded-full flex items-center justify-center mb-2.5 ${
-                  isOnline
-                    ? 'bg-[#E6F5EC] text-[#15803D]'
-                    : 'bg-[#FCEAE8] text-[#DC2626]'
-                }`}
-              >
-                {isOnline ? (
-                  <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
-                ) : (
-                  <WifiOff className="w-7 h-7" aria-hidden="true" />
-                )}
-              </div>
-
-              <p className="text-base font-extrabold text-[#14281D]">
-                {isOnline ? 'ESP32 Terhubung' : 'ESP32 Offline'}
-              </p>
-              <p className="text-xs font-tabular text-[#3D5347] mt-0.5">
-                {activeDevice?.device_id || 'Menunggu ID node'}
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-[#E6F5EC] text-xs space-y-1.5">
-              <div className="text-[#3D5347]">Terakhir Update</div>
-              <div className="font-tabular font-semibold text-[#14281D]">
-                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
-              </div>
-              {activeDevice?.last_rssi !== null && activeDevice?.last_rssi !== undefined && (
-                <div className="font-tabular text-[11px] text-[#3D5347]">
-                  Sinyal Wi-Fi: {activeDevice.last_rssi} dBm
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card space-y-3">
-            <div className="flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#14281D]">Koneksi Sistem</h2>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#3D5347]">Database TiDB</span>
+        {/* Compact Horizontal System Connection Strip */}
+        <section
+          aria-label="Koneksi Sistem"
+          className="bg-white rounded-2xl px-5 py-4 border border-[#DDE8E2] shadow-card"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center text-xs">
+            <div className="flex items-center gap-2.5">
+              <Radio className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+              <div>
+                <span className="text-[#3D5347] block">Database TiDB</span>
                 <span
-                  className={`inline-flex items-center gap-1.5 font-semibold ${
+                  className={`inline-flex items-center gap-1.5 font-bold ${
                     healthStatus?.database?.connected ? 'text-[#15803D]' : 'text-[#D97706]'
                   }`}
                 >
@@ -801,25 +757,32 @@ export default function MonitoringPage({
                   <span>{healthStatus?.database?.connected ? 'Terhubung' : 'Memeriksa'}</span>
                 </span>
               </div>
+            </div>
 
-              {healthStatus?.database?.latency_ms !== undefined && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#3D5347]">Latensi Server</span>
-                  <span className="font-tabular font-semibold text-[#14281D]">
-                    {healthStatus.database.latency_ms} ms
-                  </span>
-                </div>
-              )}
+            <div>
+              <span className="text-[#3D5347] block">Latensi Server</span>
+              <span className="font-tabular font-bold text-[#14281D]">
+                {healthStatus?.database?.latency_ms !== undefined
+                  ? `${healthStatus.database.latency_ms} ms`
+                  : '--'}
+              </span>
+            </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#3D5347]">Perangkat Aktif</span>
-                <span className="font-tabular font-semibold text-[#14281D] truncate max-w-[140px]">
-                  {activeDevice?.name || 'SmartAir Node'}
-                </span>
-              </div>
+            <div>
+              <span className="text-[#3D5347] block">Perangkat Aktif</span>
+              <span className="font-tabular font-bold text-[#14281D] truncate block">
+                {activeDevice?.name || 'SmartAir Node'} ({activeDevice?.device_id || 'node001'})
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[#3D5347] block">Terakhir Update</span>
+              <span className="font-tabular font-bold text-[#14281D]">
+                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
+              </span>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
 
       {/* Bottom Full-Width Interactive Device Map */}
