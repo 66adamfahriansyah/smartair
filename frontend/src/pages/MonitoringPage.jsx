@@ -491,6 +491,8 @@ export default function MonitoringPage({
                 indexMeta={indexMeta}
                 pm25Val={pm25Val}
                 pm25Eval={pm25Eval}
+                mqIndeks={hasLatest ? latestData.mq_indeks : null}
+                mqWarmup={Boolean(hasLatest && latestData.mq_warmup)}
                 updatedAt={readingTimestamp}
                 pulse={indexPulse}
               />

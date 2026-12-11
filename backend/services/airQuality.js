@@ -42,26 +42,55 @@ export function buildIndexMetadata(reading, device = null, settings = null) {
 
   const pm25 = Number(reading.pm25);
   const cap = settings?.pm25_index_cap ? Number(settings.pm25_index_cap) : 150;
-  const internalScore = reading.skor_polusi !== null && reading.skor_polusi !== undefined
+  const pm25Score = reading.skor_polusi !== null && reading.skor_polusi !== undefined
     ? Number(reading.skor_polusi)
     : computeInternalPm25Score(pm25, cap);
+
+  const hasGasIndex =
+    !reading.mq_warmup &&
+    reading.mq_indeks !== null &&
+    reading.mq_indeks !== undefined &&
+    Number.isFinite(Number(reading.mq_indeks));
+  const gasScore = hasGasIndex
+    ? Math.max(0, Math.min(100, Math.round(Number(reading.mq_indeks))))
+    : null;
+
+  const dominantIsGas = gasScore !== null && gasScore > (pm25Score ?? -1);
+  const internalScore =
+    pm25Score !== null || gasScore !== null
+      ? Math.max(pm25Score ?? 0, gasScore ?? 0)
+      : null;
 
   const calStatus = device?.calibration_status || 'uncalibrated';
   const isCalibrated = calStatus === 'lab_calibrated' || calStatus === 'field_adjusted';
   const bp = classifyPm25Breakpoint(pm25);
+  const dominantBp =
+    dominantIsGas && bp.code !== 'SANGAT_TIDAK_SEHAT' && bp.code !== 'BERBAHAYA'
+      ? gasScore >= 67
+        ? { code: 'TIDAK_SEHAT', label: 'Tidak Sehat' }
+        : gasScore >= 34
+        ? { code: 'SEDANG', label: 'Sedang' }
+        : bp
+      : bp;
+
+  const parametersUsed = ['Sharp GP2Y1010AU0F (estimasi partikulat)'];
+  if (hasGasIndex) {
+    parametersUsed.push('Winsen MQ-135 (indeks gas relatif)');
+  }
 
   return {
     value: isCalibrated ? internalScore : null,
     internal_estimate_score: internalScore,
+    dominant_parameter: dominantIsGas ? 'Gas MQ-135' : 'PM2.5',
     calibrated: isCalibrated,
     calibration_status: calStatus,
-    status: isCalibrated ? bp.code : 'PERLU_KALIBRASI',
-    label: isCalibrated ? bp.label : 'Perlu Kalibrasi',
-    method: 'Adaptasi Breakpoint PM2.5 Permen LHK No. 14/2020 (skala internal 0-100)',
-    parameters_used: ['Sharp GP2Y1010AU0F (estimasi partikulat)'],
+    status: isCalibrated ? dominantBp.code : 'PERLU_KALIBRASI',
+    label: isCalibrated ? dominantBp.label : 'Perlu Kalibrasi',
+    method: 'Sub-indeks polutan dominan max(PM2.5, Gas MQ-135) pada skala 0-100',
+    parameters_used: parametersUsed,
     note: isCalibrated
-      ? `Dihitung dari pembacaan estimasi partikulat (${calStatus}) pada rentang Permen LHK No. 14/2020. MQ-135 dan DHT22 tidak dicampurkan tanpa kurva kalibrasi gas.`
-      : 'Sensor Sharp GP2Y1010AU0F berstatus belum terkalibrasi terhadap instrumen referensi (BAM/TEOM), sehingga indeks kualitas udara resmi belum ditetapkan.',
+      ? `Dihitung dari nilai tertinggi antara sub-indeks PM2.5 dan Gas MQ-135 (${calStatus}). DHT22 tetap terpisah sebagai parameter kenyamanan termal.`
+      : 'Mengambil sub-indeks tertinggi antara estimasi PM2.5 dan Gas MQ-135 (saat tidak dalam fase pemanasan).',
   };
 }
 

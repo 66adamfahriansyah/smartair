@@ -59,20 +59,45 @@ export default function PollutionGauge({
   indexMeta,
   pm25Val = null,
   pm25Eval = null,
+  mqIndeks = null,
+  mqWarmup = false,
   updatedAt,
   pulse = false,
 }) {
   const [showMethod, setShowMethod] = useState(false);
 
+  const pm25Score = computeScoreFromPm25(pm25Val);
+  const gasScore =
+    !mqWarmup && mqIndeks !== null && mqIndeks !== undefined && !Number.isNaN(Number(mqIndeks))
+      ? Math.max(0, Math.min(100, Math.round(Number(mqIndeks))))
+      : null;
+
+  const dominantIsGas = gasScore !== null && gasScore > (pm25Score ?? -1);
+  const dominantSource = indexMeta?.dominant_parameter || (dominantIsGas ? 'Gas MQ-135' : 'PM2.5');
+
+  const computedDominantScore =
+    pm25Score !== null || gasScore !== null
+      ? Math.max(pm25Score ?? 0, gasScore ?? 0)
+      : null;
+
   const rawScore =
     indexMeta?.value !== null && indexMeta?.value !== undefined
-      ? Number(indexMeta.value)
+      ? Math.max(Number(indexMeta.value), computedDominantScore ?? 0)
       : indexMeta?.internal_estimate_score !== null && indexMeta?.internal_estimate_score !== undefined
-      ? Number(indexMeta.internal_estimate_score)
-      : computeScoreFromPm25(pm25Val);
+      ? Math.max(Number(indexMeta.internal_estimate_score), computedDominantScore ?? 0)
+      : computedDominantScore;
 
   const hasScore = rawScore !== null && !Number.isNaN(rawScore);
-  const statusCode = pm25Eval?.code || (hasScore ? 'BAIK' : 'BELUM_ADA_DATA');
+  const pm25Code = pm25Eval?.code;
+  const statusCode = !hasScore
+    ? 'BELUM_ADA_DATA'
+    : pm25Code === 'BERBAHAYA' || pm25Code === 'SANGAT_TIDAK_SEHAT'
+    ? pm25Code
+    : rawScore >= 67
+    ? 'TIDAK_SEHAT'
+    : rawScore >= 34
+    ? 'SEDANG'
+    : 'BAIK';
   const style = RING_THEME[statusCode] || RING_THEME.BELUM_ADA_DATA;
 
   const ringRatio = hasScore ? Math.min(100, Math.max(6, rawScore)) : 0;
@@ -144,7 +169,7 @@ export default function PollutionGauge({
         <span
           className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold !border-0 ${style.chip}`}
         >
-          <span>{pm25Eval?.label || style.label}</span>
+          <span>{style.label}</span>
         </span>
       </div>
 
@@ -185,7 +210,10 @@ export default function PollutionGauge({
       <div className="mt-3 pt-2.5 border-t border-[#DDE8E2] space-y-1.5">
         <p className="text-[11px] text-[#3D5347] leading-relaxed">{style.reason}</p>
         <div className="flex items-center justify-between text-[11px] text-[#3D5347]">
-          <span>Indeks PM2.5</span>
+          <span>
+            Dominan:{' '}
+            <strong className="text-[#14281D]">{hasScore ? dominantSource : '--'}</strong>
+          </span>
           <span className="font-tabular font-semibold text-[#14281D]">
             {updatedAt ? `${formatTimeShort(updatedAt)} WIB` : '--:--'}
           </span>
@@ -194,9 +222,9 @@ export default function PollutionGauge({
 
       {showMethod && (
         <div className="mt-2.5 p-3 rounded-xl bg-[#F2FAF5] border border-[#DDE8E2] text-[11px] text-[#3D5347] leading-relaxed">
-          <strong className="text-[#14281D] block mb-0.5">Pembagian Rentang Indeks (0-100):</strong>
-          0-33 Baik (PM2.5 &le; 15,5 µg/m³) · 34-66 Sedang (15,6-55,4 µg/m³) · 67-100 Tidak Sehat
-          (&ge; 55,5 µg/m³).
+          <strong className="text-[#14281D] block mb-0.5">Metode Polutan Dominan (0-100):</strong>
+          Mengambil sub-indeks tertinggi antara PM2.5 dan Gas MQ-135 (0-33 Baik, 34-66 Sedang,
+          67-100 Tidak Sehat). Suhu &amp; kelembapan tidak dicampurkan ke indeks polusi.
         </div>
       )}
     </div>
