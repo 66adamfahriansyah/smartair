@@ -34,10 +34,6 @@ export function getEnvConfig() {
     databasePoolLimit: Math.min(10, Math.max(1, parseIntSafe(process.env.DATABASE_POOL_LIMIT, 4))),
     deviceApiKey: (process.env.DEVICE_API_KEY || '').trim(),
     allowedOrigins,
-    mqttBrokerUrl: (process.env.MQTT_BROKER_URL || '').trim(),
-    mqttClientId: (process.env.MQTT_CLIENT_ID || 'smartair_bridge_worker').trim(),
-    mqttUsername: (process.env.MQTT_USERNAME || '').trim(),
-    mqttPassword: process.env.MQTT_PASSWORD || '',
     apiIngestUrl: (process.env.API_INGEST_URL || 'http://localhost:3001/api/readings').trim(),
   };
 }

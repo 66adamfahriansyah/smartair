@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Search, RefreshCw, Cpu, Clock, Settings, Wind, Thermometer, Droplets } from 'lucide-react';
+import { Search, RefreshCw, Settings } from 'lucide-react';
 import { fetchDevices } from '../services/api';
 import DeviceMap from '../components/DeviceMap';
 import { ErrorState, LoadingState } from '../components/StatusStates';
@@ -54,126 +54,132 @@ export default function MapPage() {
   }, [devices, statusFilter, searchTerm]);
 
   return (
-    <div className="space-y-6 pb-16 lg:pb-6">
-      {/* Header + Filter Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] text-[#059669] flex items-center justify-center shrink-0">
-            <MapPin className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] tracking-tight">
-              Peta Lokasi
-            </h1>
-            <p className="text-xs sm:text-sm text-[#6B7280]">
-              Lokasi perangkat SmartAir Node berdasarkan koordinat terdaftar di database
-            </p>
-          </div>
+    <div className="space-y-6">
+      <header className="border-b border-[#DDE8E2] pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <p className="font-tabular text-xs font-medium text-ink-muted">
+            SEBARAN GEOSPASIAL · OPENSTREETMAP
+          </p>
+          <h1 className="text-[clamp(1.375rem,1.2rem+0.75vw,1.875rem)] font-bold text-ink tracking-tight mt-0.5">
+            Peta Titik Node
+          </h1>
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Lokasi perangkat SmartAir Node berdasarkan koordinat GPS terdaftar di database.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E5E7EB] text-xs focus-within:border-[#059669] transition-colors">
-            <Search className="w-3.5 h-3.5 text-[#6B7280]" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <label htmlFor="map-search-input" className="sr-only">
+              Cari ID atau nama perangkat
+            </label>
+            <Search
+              className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
+              id="map-search-input"
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari ID perangkat..."
-              className="bg-transparent text-xs text-[#1F2937] focus:outline-none w-36"
+              className="min-h-[44px] pl-9 pr-3 py-2 rounded-xl bg-surface border border-[#7E9A8B] text-xs text-ink placeholder:text-ink-muted w-44"
             />
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-white border border-[#E5E7EB] text-xs font-semibold text-[#1F2937] focus:outline-none focus:border-[#059669]"
-            aria-label="Filter status perangkat"
-          >
-            <option value="all">Status: Semua ({devices.length})</option>
-            <option value="online">Online</option>
-            <option value="offline">Offline</option>
-            <option value="unknown">Belum Ada Data</option>
-          </select>
+          <div>
+            <label htmlFor="map-status-filter" className="sr-only">
+              Filter status perangkat
+            </label>
+            <select
+              id="map-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-surface border border-[#7E9A8B] text-xs font-semibold text-ink"
+            >
+              <option value="all">Status: Semua ({devices.length})</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="unknown">Belum Ada Data</option>
+            </select>
+          </div>
 
           <button
             type="button"
             onClick={loadDevices}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#EAF8F1] border border-[#D1FAE5] text-xs font-bold text-[#047857] transition-all duration-200 active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-surface hover:bg-subtle border border-[#7E9A8B] text-xs font-semibold text-ink transition-colors"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Segarkan</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Muat Ulang</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {error && <ErrorState message={error} onRetry={loadDevices} />}
 
       {loading && devices.length === 0 ? (
-        <LoadingState message="Memuat lokasi perangkat..." />
+        <LoadingState message="Memuat daftar koordinat perangkat dari database..." />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Interactive Map */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8">
             <DeviceMap
               devices={filteredDevices}
               selectedDeviceId={selectedDevice?.device_id}
               onSelectDevice={(dev) => setSelectedDevice(dev)}
-              heightClass="h-[380px] sm:h-[460px]"
+              heightClass="h-[380px] sm:h-[480px]"
               showViewAllLink={false}
             />
           </div>
 
-          {/* Device List + Selected Detail Panel */}
-          <div className="lg:col-span-4 space-y-4">
-            <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-[#1F2937] text-sm">
+          <div className="lg:col-span-4 space-y-5">
+            {/* Registered Node List */}
+            <section className="bg-surface rounded-2xl border border-[#DDE8E2] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#DDE8E2] flex items-center justify-between gap-2">
+                <h2 className="font-bold text-ink text-sm">
                   Perangkat Terdaftar ({filteredDevices.length})
                 </h2>
                 <Link
                   to="/dashboard/pengaturan"
-                  className="text-[11px] font-bold text-[#059669] hover:text-[#047857] hover:underline flex items-center gap-1"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
                 >
-                  <Settings className="w-3 h-3" />
-                  Ubah Koordinat
+                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ubah Koordinat</span>
                 </Link>
               </div>
 
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <div className="divide-y divide-[#DDE8E2] max-h-60 overflow-y-auto">
                 {filteredDevices.length === 0 ? (
-                  <p className="text-xs text-[#6B7280] py-4 text-center">
+                  <p className="text-xs text-ink-muted py-6 px-4 text-center">
                     Tidak ada perangkat yang cocok dengan filter.
                   </p>
                 ) : (
                   filteredDevices.map((dev) => {
                     const active = selectedDevice?.device_id === dev.device_id;
+                    const chipClass = dev.online
+                      ? 'chip-good'
+                      : dev.status === 'offline'
+                      ? 'chip-crit'
+                      : 'chip-neutral';
                     return (
                       <button
                         key={dev.device_id}
                         type="button"
                         onClick={() => setSelectedDevice(dev)}
-                        className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
-                          active
-                            ? 'bg-[#EAF8F1] border-[#059669]'
-                            : 'bg-[#F5FBF7] border-[#D1FAE5]/80 hover:border-[#059669]/40'
+                        className={`relative w-full text-left px-4 py-3 min-h-[52px] flex items-center justify-between gap-2 transition-colors ${
+                          active ? 'bg-brand-tint' : 'hover:bg-subtle/60'
                         }`}
                       >
+                        {active && (
+                          <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-brand" aria-hidden="true" />
+                        )}
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#1F2937] truncate">{dev.name}</p>
-                          <p className="text-[11px] text-[#6B7280] truncate">
-                            <span className="font-mono">{dev.device_id}</span> • {dev.location_name}
+                          <p className="text-xs font-bold text-ink truncate">{dev.name}</p>
+                          <p className="text-[11px] font-tabular text-ink-muted truncate">
+                            {dev.device_id} · {dev.location_name || 'Lokasi belum diisi'}
                           </p>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                            dev.online
-                              ? 'bg-[#D1FAE5] text-[#065F46] border border-[#A7F3D0]'
-                              : dev.status === 'offline'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'bg-white text-[#6B7280] border border-[#E5E7EB]'
-                          }`}
-                        >
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0 ${chipClass}`}>
                           {dev.status_label}
                         </span>
                       </button>
@@ -181,75 +187,64 @@ export default function MapPage() {
                   })
                 )}
               </div>
-            </div>
+            </section>
 
+            {/* Selected Node Inspection Sheet */}
             {selectedDevice && (
-              <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#059669]">
-                      Detail Perangkat
-                    </span>
-                    <h3 className="text-base font-extrabold text-[#1F2937]">{selectedDevice.name}</h3>
-                    <p className="text-xs text-[#6B7280] font-mono">ID: {selectedDevice.device_id}</p>
-                  </div>
-                  <Cpu className="w-5 h-5 text-[#059669]" />
+              <section className="bg-surface rounded-2xl border border-[#DDE8E2] overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#DDE8E2]">
+                  <p className="font-tabular text-[11px] text-ink-muted">INSPEKSI NODE</p>
+                  <h3 className="text-sm font-bold text-ink mt-0.5">{selectedDevice.name}</h3>
+                  <p className="font-tabular text-xs text-brand">{selectedDevice.device_id}</p>
                 </div>
 
-                <div className="text-xs space-y-1.5 pt-2 border-t border-[#E5E7EB]/80">
-                  <div className="flex justify-between">
-                    <span className="text-[#6B7280] flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#059669]" /> Koordinat
-                    </span>
-                    <span className="font-mono font-semibold text-[#1F2937]">
+                <dl className="divide-y divide-[#DDE8E2] text-xs">
+                  <div className="px-4 py-2.5 flex justify-between gap-2">
+                    <dt className="text-ink-muted">Koordinat GPS</dt>
+                    <dd className="font-tabular font-semibold text-ink text-right">
                       {selectedDevice.has_coordinates
                         ? `${selectedDevice.latitude.toFixed(5)}, ${selectedDevice.longitude.toFixed(5)}`
-                        : 'Belum Dikonfigurasi'}
-                    </span>
+                        : 'Belum diisi'}
+                    </dd>
                   </div>
-
-                  <div className="flex justify-between">
-                    <span className="text-[#6B7280] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#059669]" /> Data Terakhir
-                    </span>
-                    <span className="font-semibold text-[#1F2937]">
+                  <div className="px-4 py-2.5 flex justify-between gap-2">
+                    <dt className="text-ink-muted">Data Terakhir</dt>
+                    <dd className="font-tabular font-semibold text-ink text-right">
                       {formatDateTimeId(selectedDevice.last_seen_at)}
-                    </span>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
-                <div className="grid grid-cols-3 gap-2 pt-2">
-                  <div className="p-2.5 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5] text-center">
-                    <Wind className="w-3.5 h-3.5 text-[#059669] mx-auto mb-1" />
-                    <span className="text-[10px] text-[#6B7280] block">GP2Y</span>
-                    <span className="text-xs font-extrabold text-[#1F2937] font-mono">
-                      {selectedDevice.latest_reading?.pm25 !== null && selectedDevice.latest_reading?.pm25 !== undefined
+                <div className="grid grid-cols-3 divide-x divide-[#DDE8E2] border-t border-[#DDE8E2] bg-subtle/40 text-center">
+                  <div className="p-3">
+                    <span className="text-[11px] text-ink-muted block">PM2.5</span>
+                    <span className="font-tabular text-sm font-semibold text-ink mt-0.5 block">
+                      {selectedDevice.latest_reading?.pm25 !== null &&
+                      selectedDevice.latest_reading?.pm25 !== undefined
                         ? `${Number(selectedDevice.latest_reading.pm25).toFixed(1)}`
                         : '--'}
                     </span>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-center">
-                    <Thermometer className="w-3.5 h-3.5 text-[#F59E0B] mx-auto mb-1" />
-                    <span className="text-[10px] text-[#6B7280] block">Suhu</span>
-                    <span className="text-xs font-extrabold text-[#1F2937] font-mono">
-                      {selectedDevice.latest_reading?.suhu !== null && selectedDevice.latest_reading?.suhu !== undefined
+                  <div className="p-3">
+                    <span className="text-[11px] text-ink-muted block">Suhu</span>
+                    <span className="font-tabular text-sm font-semibold text-ink mt-0.5 block">
+                      {selectedDevice.latest_reading?.suhu !== null &&
+                      selectedDevice.latest_reading?.suhu !== undefined
                         ? `${Number(selectedDevice.latest_reading.suhu).toFixed(1)}°C`
                         : '--'}
                     </span>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-sky-50/70 border border-sky-200/80 text-center">
-                    <Droplets className="w-3.5 h-3.5 text-[#0284C7] mx-auto mb-1" />
-                    <span className="text-[10px] text-[#6B7280] block">RH</span>
-                    <span className="text-xs font-extrabold text-[#1F2937] font-mono">
-                      {selectedDevice.latest_reading?.kelembapan !== null && selectedDevice.latest_reading?.kelembapan !== undefined
+                  <div className="p-3">
+                    <span className="text-[11px] text-ink-muted block">RH</span>
+                    <span className="font-tabular text-sm font-semibold text-ink mt-0.5 block">
+                      {selectedDevice.latest_reading?.kelembapan !== null &&
+                      selectedDevice.latest_reading?.kelembapan !== undefined
                         ? `${Number(selectedDevice.latest_reading.kelembapan).toFixed(0)}%`
                         : '--'}
                     </span>
                   </div>
                 </div>
-              </div>
+              </section>
             )}
           </div>
         </div>

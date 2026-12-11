@@ -122,7 +122,6 @@ Jalankan backend API dan frontend Vite di dua terminal terpisah:
   ```bash
   npm run dev
   ```
-  Jika `MQTT_BROKER_URL` dan `DEVICE_API_KEY` sudah diatur di `.env`, perintah ini juga menjalankan MQTT Bridge. Bridge membaca topic dari Pengaturan MQTT yang tersimpan di TiDB.
 - **Build Produksi Frontend** (output ke `dist/`):
   ```bash
   npm run build
@@ -139,7 +138,7 @@ npm test
 
 ---
 
-## 7. Integrasi ESP32 & MQTT
+## 7. Integrasi ESP32 & HTTPS API
 
 ### A. Format Payload Sensor ESP32 (`POST /api/readings`)
 Sertakan header `Content-Type: application/json` dan `X-Device-Key: <DEVICE_API_KEY>` (jangan menyimpan kredensial TiDB Cloud di firmware ESP32).
@@ -159,16 +158,8 @@ Sertakan header `Content-Type: application/json` dan `X-Device-Key: <DEVICE_API_
 ```
 *Catatan ilmiah:* `pm25` merupakan estimasi partikulat optik Sharp GP2Y1010AU0F; `mq_indeks` & `mq_adc` adalah respons relatif MQ-135 (bukan ppm gas tunggal tanpa kalibrasi gas chamber). Apabila `mq_indeks` bernilai `null` dan `mq_adc` dikirim, backend otomatis menandai fase pemanasan (`mq_warmup = true`).
 
-### B. Penggunaan MQTT & Vercel Serverless
-Vercel Serverless Functions **bukan broker MQTT** dan tidak dapat mempertahankan koneksi subscriber MQTT yang berjalan terus-menerus. Sistem menyediakan dua jalur:
-1. **Direct HTTPS Ingestion (Direkomendasikan untuk Vercel):** ESP32 mengirim payload JSON langsung ke `https://<domain-vercel>/api/readings` dengan header `X-Device-Key`.
-2. **MQTT Live Stream + Bridge Worker:**
-   - Dashboard hanya menampilkan telemetri yang telah diterima backend dan tersimpan di TiDB; tidak ada pratinjau sensor langsung dari browser.
-   - Untuk menyimpan pesan MQTT ke TiDB Cloud, jalankan worker bridge pada host *always-on* (VPS/Railway/PC lokal):
-     ```bash
-     npm run worker:mqtt
-     ```
-     Worker menggunakan host, topic, dan client ID dari Pengaturan MQTT di TiDB; `MQTT_BROKER_URL` menentukan protokol/port worker. Data diteruskan ke endpoint backend dengan `DEVICE_API_KEY`. Pada Vercel, worker harus berjalan di host terpisah.
+### B. Pengiriman Langsung ke Vercel Serverless (HTTPS)
+ESP32 mengirim payload JSON langsung ke `https://<domain-vercel>/api/readings` dengan header `X-Device-Key` (`DEVICE_API_KEY`). Backend Express memvalidasi payload, menyimpannya ke TiDB Cloud, mengevaluasi ambang peringatan, lalu menampilkannya di dashboard.
 
 ---
 

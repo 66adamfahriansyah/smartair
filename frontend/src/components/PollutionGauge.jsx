@@ -1,62 +1,119 @@
 import React, { useState } from 'react';
-import { HelpCircle, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
+import { HelpCircle, Leaf } from 'lucide-react';
 import { formatTimeShort } from '../utils/constants';
 
-const STATUS_STYLE = {
-  BAIK: { stroke: '#059669', pill: 'bg-[#EAF8F1] text-[#047857] border-[#D1FAE5]' },
-  SEDANG: { stroke: '#0284C7', pill: 'bg-sky-50 text-[#0369A1] border-sky-200' },
-  TIDAK_SEHAT: { stroke: '#F59E0B', pill: 'bg-amber-50 text-amber-800 border-amber-200' },
-  SANGAT_TIDAK_SEHAT: { stroke: '#EF4444', pill: 'bg-rose-50 text-rose-700 border-rose-200' },
-  BERBAHAYA: { stroke: '#991B1B', pill: 'bg-red-100 text-red-900 border-red-300' },
-  PERLU_KALIBRASI: { stroke: '#F59E0B', pill: 'bg-amber-50 text-amber-800 border-amber-200' },
-  BELUM_ADA_DATA: { stroke: '#CBD5E1', pill: 'bg-slate-100 text-[#6B7280] border-[#E5E7EB]' },
+const RING_THEME = {
+  BAIK: {
+    stroke: '#15803D',
+    chip: 'chip-good',
+    label: 'Baik',
+    reason: 'Indeks 0-33 (PM2.5 0-15,5 µg/m³): kualitas udara bersih dan aman untuk aktivitas normal.',
+  },
+  SEDANG: {
+    stroke: '#0284C7',
+    chip: 'chip-mod',
+    label: 'Sedang',
+    reason: 'Indeks 34-66 (PM2.5 15,6-55,4 µg/m³): kualitas udara cukup baik untuk aktivitas sehari-hari.',
+  },
+  TIDAK_SEHAT: {
+    stroke: '#D97706',
+    chip: 'chip-warn',
+    label: 'Tidak Sehat',
+    reason: 'Indeks 67-100 (PM2.5 >= 55,5 µg/m³): kelompok sensitif disarankan mengurangi aktivitas luar.',
+  },
+  SANGAT_TIDAK_SEHAT: {
+    stroke: '#DC2626',
+    chip: 'chip-crit',
+    label: 'Sangat Tidak Sehat',
+    reason: 'Indeks 67-100 (PM2.5 >= 150,5 µg/m³): tingkat partikulat tinggi, periksa ventilasi dan sumber asap.',
+  },
+  BERBAHAYA: {
+    stroke: '#991B1B',
+    chip: 'chip-crit',
+    label: 'Berbahaya',
+    reason: 'Indeks 100 (PM2.5 >= 250,5 µg/m³): konsentrasi partikulat sangat tinggi, hindari paparan langsung.',
+  },
+  BELUM_ADA_DATA: {
+    stroke: '#DDE8E2',
+    chip: 'chip-neutral',
+    label: 'Belum Ada Data',
+    reason: 'Menunggu pembacaan PM2.5 dari perangkat ESP32.',
+  },
 };
 
-export default function PollutionGauge({ indexMeta, updatedAt, pulse = false }) {
+const INDEX_SEGMENTS = [
+  { key: 'BAIK', label: 'Baik', range: '0 - 33', color: '#15803D' },
+  { key: 'SEDANG', label: 'Sedang', range: '34 - 66', color: '#0284C7' },
+  { key: 'TIDAK_SEHAT', label: 'Tidak Sehat', range: '67 - 100', color: '#D97706' },
+];
+
+function computeScoreFromPm25(pm25Val) {
+  if (pm25Val === null || pm25Val === undefined || Number.isNaN(Number(pm25Val))) return null;
+  const v = Math.max(0, Number(pm25Val));
+  if (v <= 15.5) return Math.round((v / 15.5) * 33);
+  if (v <= 55.4) return Math.round(33 + ((v - 15.5) / (55.4 - 15.5)) * 33);
+  return Math.min(100, Math.round(66 + ((v - 55.4) / (150 - 55.4)) * 34));
+}
+
+export default function PollutionGauge({
+  indexMeta,
+  pm25Val = null,
+  pm25Eval = null,
+  updatedAt,
+  pulse = false,
+}) {
   const [showMethod, setShowMethod] = useState(false);
 
-  const statusKey = indexMeta?.status || 'BELUM_ADA_DATA';
-  const style = STATUS_STYLE[statusKey] || STATUS_STYLE.BELUM_ADA_DATA;
+  const rawScore =
+    indexMeta?.value !== null && indexMeta?.value !== undefined
+      ? Number(indexMeta.value)
+      : indexMeta?.internal_estimate_score !== null && indexMeta?.internal_estimate_score !== undefined
+      ? Number(indexMeta.internal_estimate_score)
+      : computeScoreFromPm25(pm25Val);
 
-  const isCalibrated = Boolean(indexMeta?.calibrated && indexMeta?.value !== null);
-  const displayScore = isCalibrated ? Number(indexMeta.value) : null;
-  const ringRatio = isCalibrated ? Math.min(100, Math.max(0, displayScore)) : 0;
-  const radius = 40;
+  const hasScore = rawScore !== null && !Number.isNaN(rawScore);
+  const statusCode = pm25Eval?.code || (hasScore ? 'BAIK' : 'BELUM_ADA_DATA');
+  const style = RING_THEME[statusCode] || RING_THEME.BELUM_ADA_DATA;
+
+  const ringRatio = hasScore ? Math.min(100, Math.max(6, rawScore)) : 0;
+  const radius = 42;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ringRatio / 100);
+  const markerPercent = hasScore ? Math.min(98, Math.max(2, rawScore)) : null;
 
   return (
     <div
-      className={`bg-white rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full relative transition-colors duration-300 hover:border-[#D1FAE5] ${
-        pulse ? 'animate-live-pulse border-[#059669]/45' : 'border-[#E5E7EB]'
+      className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between h-full transition-colors ${
+        pulse ? 'animate-live-pulse' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="text-sm font-bold text-[#1F2937]">Indeks Polusi</span>
-          <p className="text-xs text-[#6B7280]">Ringkasan Terkalibrasi</p>
+          <h2 className="text-sm font-bold text-[#14281D]">Indeks Kualitas Udara</h2>
+          <p className="text-xs text-[#3D5347]">Skala Indeks 0 - 100</p>
         </div>
+
         <button
           type="button"
           onClick={() => setShowMethod((v) => !v)}
-          className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#059669] hover:bg-[#EAF8F1] transition-colors"
-          title="Lihat metode perhitungan indeks"
-          aria-label="Lihat metode perhitungan indeks"
+          aria-expanded={showMethod}
+          aria-label="Lihat keterangan rentang indeks 0 sampai 100"
+          className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-[#7E9A8B] bg-white hover:bg-[#F2FAF5] text-[#15803D] transition-colors"
         >
-          <HelpCircle className="w-4 h-4" />
+          <HelpCircle className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="my-4 flex flex-col items-center text-center gap-3">
-        {/* Ring Gauge */}
-        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+      {/* Ring Gauge */}
+      <div className="my-3 flex flex-col items-center justify-center text-center gap-2.5">
+        <div className="relative w-32 h-32 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
             <circle
               cx="50"
               cy="50"
               r={radius}
-              stroke="#EAF8F1"
-              strokeWidth="8"
+              stroke="#E6F5EC"
+              strokeWidth="9"
               fill="transparent"
             />
             <circle
@@ -64,73 +121,82 @@ export default function PollutionGauge({ indexMeta, updatedAt, pulse = false }) 
               cy="50"
               r={radius}
               stroke={style.stroke}
-              strokeWidth="8"
+              strokeWidth="9"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
               strokeLinecap="round"
               fill="transparent"
-              className="transition-all duration-700 ease-out"
+              className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
             />
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            {displayScore !== null ? (
-              <>
-                <span className="text-3xl font-extrabold text-[#1F2937] leading-none font-mono">
-                  {displayScore}
-                </span>
-                <span className="text-[11px] font-semibold text-[#6B7280] mt-1">/ 100</span>
-              </>
-            ) : (
-              <span className="text-2xl font-extrabold text-slate-400 font-mono">--</span>
-            )}
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="font-tabular text-3xl font-extrabold text-[#14281D] leading-none">
+              {hasScore ? rawScore : '--'}
+            </span>
+            <span className="text-[11px] font-tabular font-semibold text-[#3D5347] mt-1">
+              / 100
+            </span>
+            <Leaf className="w-3.5 h-3.5 text-[#15803D] mt-1" aria-hidden="true" />
           </div>
         </div>
 
-        <div className="space-y-1.5 max-w-[240px]">
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${style.pill}`}
-          >
-            {isCalibrated ? (
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="truncate">{indexMeta?.label || 'Belum Ada Data'}</span>
-          </span>
+        <span
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold !border-0 ${style.chip}`}
+        >
+          <span>{pm25Eval?.label || style.label}</span>
+        </span>
+      </div>
 
-          <p className="text-xs text-[#6B7280] leading-snug">
-            {statusKey === 'PERLU_KALIBRASI'
-              ? 'Menunggu kalibrasi sensor terhadap alat referensi.'
-              : statusKey === 'BELUM_ADA_DATA'
-                ? 'Belum ada data pembacaan sensor.'
-                : 'Dihitung dari estimasi PM2.5 terkalibrasi.'}
-          </p>
+      {/* 3-Segment 0-100 Index Scale Bar */}
+      <div className="space-y-1.5 pt-2">
+        <div className="relative pt-1.5 pb-0.5">
+          <div className="grid grid-cols-3 gap-1 h-2">
+            {INDEX_SEGMENTS.map((seg) => (
+              <div
+                key={seg.key}
+                className="rounded-sm"
+                style={{ backgroundColor: seg.color }}
+                title={`${seg.label}: Indeks ${seg.range}`}
+              />
+            ))}
+          </div>
+
+          {markerPercent !== null && (
+            <div
+              className="absolute top-0 bottom-0 w-[3px] bg-[#14281D] rounded-sm transition-[left] duration-300"
+              style={{ left: `calc(${markerPercent}% - 1.5px)` }}
+              aria-hidden="true"
+            />
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-1 text-[10px] font-tabular text-[#3D5347] text-center">
+          {INDEX_SEGMENTS.map((seg) => (
+            <div key={seg.key} className="truncate">
+              <span className="block font-bold text-[#14281D] truncate">{seg.label}</span>
+              <span className="block truncate">{seg.range}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="pt-2.5 border-t border-[#E5E7EB]/80 flex items-center justify-between text-[11px] text-[#6B7280]">
-        <span className="truncate">
-          {indexMeta?.parameters_used?.length
-            ? 'Param: GP2Y1010AU0F'
-            : 'Param: Belum tersedia'}
-        </span>
-        <span className="inline-flex items-center gap-1 shrink-0">
-          <Clock className="w-3 h-3" />
-          {updatedAt ? formatTimeShort(updatedAt) : '--:--'}
-        </span>
+      {/* Reason / Interpretation Summary */}
+      <div className="mt-3 pt-2.5 border-t border-[#DDE8E2] space-y-1.5">
+        <p className="text-[11px] text-[#3D5347] leading-relaxed">{style.reason}</p>
+        <div className="flex items-center justify-between text-[11px] text-[#3D5347]">
+          <span>Indeks PM2.5</span>
+          <span className="font-tabular font-semibold text-[#14281D]">
+            {updatedAt ? `${formatTimeShort(updatedAt)} WIB` : '--:--'}
+          </span>
+        </div>
       </div>
 
       {showMethod && (
-        <div className="mt-3 p-3 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5] text-[11px] text-[#1F2937] space-y-1.5">
-          <p className="font-bold text-[#065F46]">Metode &amp; Interpretasi:</p>
-          <p className="text-[#6B7280] leading-relaxed">
-            {indexMeta?.note || 'Indeks dihitung dari parameter partikulat terkalibrasi memakai adaptasi breakpoint Permen LHK No. 14/2020.'}
-          </p>
-          {indexMeta?.internal_estimate_score !== null && indexMeta?.internal_estimate_score !== undefined && !isCalibrated && (
-            <p className="text-[10px] font-mono text-amber-800 bg-amber-50 px-2 py-1 rounded border border-amber-200">
-              Skor estimasi internal (belum valid): {indexMeta.internal_estimate_score} / 100
-            </p>
-          )}
+        <div className="mt-2.5 p-3 rounded-xl bg-[#F2FAF5] border border-[#DDE8E2] text-[11px] text-[#3D5347] leading-relaxed">
+          <strong className="text-[#14281D] block mb-0.5">Pembagian Rentang Indeks (0-100):</strong>
+          0-33 Baik (PM2.5 &le; 15,5 µg/m³) · 34-66 Sedang (15,6-55,4 µg/m³) · 67-100 Tidak Sehat
+          (&ge; 55,5 µg/m³).
         </div>
       )}
     </div>

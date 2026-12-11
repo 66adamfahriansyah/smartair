@@ -1,17 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
-  BarChart2,
+  RefreshCw,
+  Database,
   Wind,
   CloudFog,
   Thermometer,
   Droplets,
-  RefreshCw,
-  Cpu,
-  Clock,
-  Database,
-  ShieldCheck,
-  AlertTriangle,
-  Info,
+  CheckCircle2,
+  WifiOff,
+  Radio,
 } from 'lucide-react';
 import {
   Chart as ChartJS,
@@ -28,7 +25,7 @@ import { Line } from 'react-chartjs-2';
 import PollutionGauge from '../components/PollutionGauge';
 import DeviceMap from '../components/DeviceMap';
 import { EmptyState, ErrorState } from '../components/StatusStates';
-import { useInViewOnce, useValueChangePulse } from '../hooks/useMotion';
+import { useValueChangePulse } from '../hooks/useMotion';
 import {
   formatDateTimeId,
   formatTimeShort,
@@ -56,6 +53,13 @@ const RANGE_OPTIONS = [
   { value: '7d', label: '7 Hari' },
 ];
 
+const CHART_TABS = [
+  { id: 'all', label: 'Semua Parameter' },
+  { id: 'pm25', label: 'PM2.5 (µg/m³)' },
+  { id: 'thermal', label: 'Suhu & Kelembapan' },
+  { id: 'gas', label: 'Gas MQ-135' },
+];
+
 export default function MonitoringPage({
   latestData,
   indexMeta,
@@ -73,26 +77,50 @@ export default function MonitoringPage({
   errorCode = '',
   onRefresh,
 }) {
-  const [showMqSeries, setShowMqSeries] = useState(false);
-  const [chartContainerRef, chartEntered] = useInViewOnce({ threshold: 0.1 });
+  const [chartTab, setChartTab] = useState('all');
 
   const hasLatest = Boolean(latestData);
-  const pm25Val = hasLatest && latestData.pm25 !== null && latestData.pm25 !== undefined ? Number(latestData.pm25) : null;
-  const suhuVal = hasLatest && latestData.suhu !== null && latestData.suhu !== undefined ? Number(latestData.suhu) : null;
-  const humVal = hasLatest && latestData.kelembapan !== null && latestData.kelembapan !== undefined ? Number(latestData.kelembapan) : null;
+  const pm25Val =
+    hasLatest && latestData.pm25 !== null && latestData.pm25 !== undefined
+      ? Number(latestData.pm25)
+      : null;
+  const suhuVal =
+    hasLatest && latestData.suhu !== null && latestData.suhu !== undefined
+      ? Number(latestData.suhu)
+      : null;
+  const humVal =
+    hasLatest && latestData.kelembapan !== null && latestData.kelembapan !== undefined
+      ? Number(latestData.kelembapan)
+      : null;
 
-  const pm25Eval = getPm25Evaluation(pm25Val, activeDevice?.calibration_status || 'uncalibrated');
+  const pm25Eval = getPm25Evaluation(pm25Val);
   const gasEval = getGasEvaluation(latestData);
   const tempEval = getTemperatureEvaluation(suhuVal);
   const humEval = getHumidityEvaluation(humVal);
 
-  const indexPulse = useValueChangePulse(indexMeta?.value);
+  const indexPulse = useValueChangePulse(indexMeta?.value ?? pm25Val);
   const pm25Pulse = useValueChangePulse(pm25Val);
   const gasPulse = useValueChangePulse(gasEval.displayValue !== '--' ? gasEval.displayValue : null);
   const suhuPulse = useValueChangePulse(suhuVal);
   const humPulse = useValueChangePulse(humVal);
 
   const readingTimestamp = latestData?.measured_at || activeDevice?.last_seen_at || null;
+  const isOnline = Boolean(deviceStatus?.online);
+  const statusLabel = isOnline
+    ? 'Online'
+    : deviceStatus?.status === 'offline'
+    ? 'Offline'
+    : 'Menunggu Data';
+  const statusChipClass = isOnline
+    ? 'chip-good'
+    : deviceStatus?.status === 'offline'
+    ? 'chip-crit'
+    : 'chip-neutral';
+  const statusDotClass = isOnline
+    ? 'dot-good'
+    : deviceStatus?.status === 'offline'
+    ? 'dot-crit'
+    : 'dot-neutral';
 
   const chartData = useMemo(() => {
     const labels = historyPoints.map((p) => {
@@ -102,221 +130,350 @@ export default function MonitoringPage({
         const dt = new Date(iso);
         return Number.isNaN(dt.getTime())
           ? ''
-          : dt.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+          : dt.toLocaleDateString('id-ID', {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
       }
       return formatTimeShort(iso);
     });
 
-    const datasets = [
-      {
-        label: 'Estimasi PM2.5 (µg/m³)',
-        data: historyPoints.map((p) => p.pm25),
-        borderColor: '#059669',
-        backgroundColor: 'rgba(5, 150, 105, 0.08)',
-        borderWidth: 2.5,
-        pointRadius: 2.5,
-        tension: 0.3,
-      },
-      {
-        label: 'Suhu (°C)',
-        data: historyPoints.map((p) => p.suhu),
-        borderColor: '#F59E0B',
-        backgroundColor: 'rgba(245, 158, 11, 0.08)',
-        borderWidth: 2,
-        pointRadius: 2,
-        tension: 0.3,
-      },
-      {
-        label: 'Kelembapan (%)',
-        data: historyPoints.map((p) => p.kelembapan),
-        borderColor: '#0284C7',
-        backgroundColor: 'rgba(2, 132, 199, 0.08)',
-        borderWidth: 2,
-        pointRadius: 2,
-        tension: 0.3,
-      },
-    ];
+    const dense = historyPoints.length > 24;
+    const basePointRadius = dense ? 0 : 2.5;
+    const makeAreaFill = (rgb, alpha = 0.18) => (context) => {
+      const { ctx: canvasCtx, chartArea } = context.chart;
+      if (!chartArea) return `rgba(${rgb}, ${alpha * 0.5})`;
+      const grad = canvasCtx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+      grad.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+      grad.addColorStop(1, `rgba(${rgb}, 0)`);
+      return grad;
+    };
 
-    if (showMqSeries) {
-      datasets.push({
-        label: 'MQ-135 (Indeks)',
-        data: historyPoints.map((p) => p.mq_indeks),
-        borderColor: '#374151',
-        backgroundColor: 'rgba(55, 65, 81, 0.08)',
-        borderWidth: 2,
-        borderDash: [4, 4],
-        pointRadius: 2,
-        tension: 0.3,
-      });
+    if (chartTab === 'all') {
+      return {
+        labels,
+        datasets: [
+          {
+            label: 'PM2.5 (µg/m³)',
+            data: historyPoints.map((p) => p.pm25),
+            borderColor: '#15803D',
+            backgroundColor: makeAreaFill('21, 128, 61', 0.16),
+            borderWidth: 2.4,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+            fill: true,
+          },
+          {
+            label: 'Suhu (°C)',
+            data: historyPoints.map((p) => p.suhu),
+            borderColor: '#D97706',
+            backgroundColor: 'rgba(217, 119, 6, 0.08)',
+            borderWidth: 2,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+          },
+          {
+            label: 'Kelembapan (%)',
+            data: historyPoints.map((p) => p.kelembapan),
+            borderColor: '#0284C7',
+            backgroundColor: 'rgba(2, 132, 199, 0.08)',
+            borderWidth: 2,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+          },
+          {
+            label: 'Gas MQ-135 (Indeks)',
+            data: historyPoints.map((p) => p.mq_indeks),
+            borderColor: '#0B6E4F',
+            backgroundColor: 'rgba(11, 110, 79, 0.08)',
+            borderWidth: 2,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+            spanGaps: true,
+          },
+        ],
+      };
     }
 
-    return { labels, datasets };
-  }, [historyPoints, selectedRange, showMqSeries]);
+    if (chartTab === 'pm25') {
+      return {
+        labels,
+        datasets: [
+          {
+            label: 'PM2.5 (µg/m³)',
+            data: historyPoints.map((p) => p.pm25),
+            borderColor: '#15803D',
+            backgroundColor: makeAreaFill('21, 128, 61', 0.2),
+            borderWidth: 2.4,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+            fill: true,
+          },
+        ],
+      };
+    }
 
-  const chartOptions = useMemo(
-    () => ({
+    if (chartTab === 'thermal') {
+      return {
+        labels,
+        datasets: [
+          {
+            label: 'Suhu (°C)',
+            data: historyPoints.map((p) => p.suhu),
+            borderColor: '#D97706',
+            backgroundColor: 'transparent',
+            borderWidth: 2.2,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+            yAxisID: 'yTemp',
+          },
+          {
+            label: 'Kelembapan (%RH)',
+            data: historyPoints.map((p) => p.kelembapan),
+            borderColor: '#0284C7',
+            backgroundColor: 'transparent',
+            borderWidth: 2.2,
+            pointRadius: basePointRadius,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: '#FFFFFF',
+            pointHoverBorderWidth: 2.5,
+            tension: 0.32,
+            yAxisID: 'yHum',
+          },
+        ],
+      };
+    }
+
+    return {
+      labels,
+      datasets: [
+        {
+          label: 'Gas MQ-135 (Indeks 0-100)',
+          data: historyPoints.map((p) => p.mq_indeks),
+          borderColor: '#0B6E4F',
+          backgroundColor: makeAreaFill('11, 110, 79', 0.18),
+          borderWidth: 2.2,
+          pointRadius: basePointRadius,
+          pointHoverRadius: 5,
+          pointHoverBackgroundColor: '#FFFFFF',
+          pointHoverBorderWidth: 2.5,
+          tension: 0.32,
+          fill: true,
+        },
+      ],
+    };
+  }, [historyPoints, selectedRange, chartTab]);
+
+  const chartStats = useMemo(() => {
+    const key = chartTab === 'gas' ? 'mq_indeks' : chartTab === 'thermal' ? 'suhu' : 'pm25';
+    const vals = historyPoints
+      .map((p) => Number(p[key]))
+      .filter((v) => Number.isFinite(v));
+    if (vals.length === 0) return null;
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const avg = vals.reduce((sum, v) => sum + v, 0) / vals.length;
+    const unit = chartTab === 'gas' ? 'Indeks' : chartTab === 'thermal' ? '°C' : 'µg/m³';
+    const label = chartTab === 'gas' ? 'Gas MQ-135' : chartTab === 'thermal' ? 'Suhu' : 'PM2.5';
+    return {
+      label,
+      unit,
+      min: min.toFixed(1),
+      avg: avg.toFixed(1),
+      max: max.toFixed(1),
+    };
+  }, [historyPoints, chartTab]);
+
+  const chartOptions = useMemo(() => {
+    const tickColor = '#3D5347';
+    const gridColor = 'rgba(221, 232, 226, 0.75)';
+
+    const baseScales =
+      chartTab === 'thermal'
+        ? {
+            x: {
+              border: { display: false },
+              grid: { display: false },
+              ticks: { font: { family: 'IBM Plex Mono', size: 11 }, color: tickColor, maxTicksLimit: 8 },
+            },
+            yTemp: {
+              type: 'linear',
+              position: 'left',
+              border: { display: false },
+              title: { display: true, text: 'Suhu (°C)', color: tickColor, font: { size: 11, weight: '600' } },
+              grid: { color: gridColor, tickLength: 0 },
+              ticks: { font: { family: 'IBM Plex Mono', size: 11 }, color: tickColor },
+            },
+            yHum: {
+              type: 'linear',
+              position: 'right',
+              min: 0,
+              max: 100,
+              border: { display: false },
+              title: { display: true, text: 'Kelembapan (%RH)', color: tickColor, font: { size: 11, weight: '600' } },
+              grid: { drawOnChartArea: false },
+              ticks: { font: { family: 'IBM Plex Mono', size: 11 }, color: tickColor },
+            },
+          }
+        : {
+            x: {
+              border: { display: false },
+              grid: { display: false },
+              ticks: { font: { family: 'IBM Plex Mono', size: 11 }, color: tickColor, maxTicksLimit: 8 },
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              title: {
+                display: chartTab !== 'all',
+                text: chartTab === 'pm25' ? 'µg/m³' : 'Indeks (0-100)',
+                color: tickColor,
+                font: { size: 11, weight: '600' },
+              },
+              grid: { color: gridColor, tickLength: 0 },
+              ticks: { font: { family: 'IBM Plex Mono', size: 11 }, color: tickColor },
+            },
+          };
+
+    return {
       responsive: true,
       maintainAspectRatio: false,
-      animation: {
-        duration: 600,
-        easing: 'easeOutQuart',
-      },
+      animation: { duration: 400, easing: 'easeOutQuart' },
       interaction: { mode: 'index', intersect: false },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: { font: { size: 11 }, color: '#6B7280', maxTicksLimit: 8 },
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: 'rgba(229, 231, 235, 0.85)' },
-          ticks: { font: { size: 11 }, color: '#6B7280' },
-        },
-      },
+      scales: baseScales,
       plugins: {
         legend: {
           position: 'top',
           align: 'end',
           labels: {
             usePointStyle: true,
+            pointStyle: 'circle',
             boxWidth: 8,
+            boxHeight: 8,
+            padding: 14,
             font: { size: 11, weight: '600' },
-            color: '#1F2937',
+            color: '#14281D',
           },
         },
         tooltip: {
-          backgroundColor: '#1F2937',
-          padding: 10,
+          backgroundColor: '#14281D',
+          titleColor: '#FFFFFF',
+          bodyColor: '#FFFFFF',
+          cornerRadius: 10,
+          padding: 12,
+          boxPadding: 5,
+          usePointStyle: true,
+          titleFont: { size: 11, weight: '700' },
+          bodyFont: { family: 'IBM Plex Mono', size: 11 },
         },
       },
-    }),
-    []
-  );
-
-  // Ringkasan kondisi udara aktual (tanpa mengarang kategori bila belum valid)
-  const summaryCard = useMemo(() => {
-    if (!hasLatest) {
-      return {
-        tone: 'bg-white border-[#E5E7EB] text-[#1F2937]',
-        badge: 'Belum Ada Data',
-        title: 'Menunggu Pembacaan Sensor',
-        description:
-          'Belum ada data pengukuran terbaru yang diterima backend. Pastikan ESP32 atau bridge pengiriman data aktif.',
-      };
-    }
-
-    if (!indexMeta?.calibrated) {
-      return {
-        tone: 'bg-amber-50/75 border-amber-200 text-[#1F2937]',
-        badge: 'Estimasi Prototipe',
-        title: 'Pembacaan Aktif (Memerlukan Kalibrasi Referensi)',
-        description: `Estimasi partikulat Sharp GP2Y1010AU0F tercatat ${pm25Val?.toFixed(1) ?? '--'} µg/m³. Kategori mutu udara resmi menunggu kalibrasi terhadap instrumen referensi.`,
-      };
-    }
-
-    if (indexMeta.status === 'BAIK') {
-      return {
-        tone: 'bg-[#EAF8F1] border-[#D1FAE5] text-[#065F46]',
-        badge: 'Baik',
-        title: 'Kualitas Udara Dalam Kategori Baik',
-        description: 'Estimasi partikulat terkalibrasi berada pada rentang rendah sesuai acuan breakpoint PM2.5.',
-      };
-    }
-    if (indexMeta.status === 'SEDANG') {
-      return {
-        tone: 'bg-sky-50/80 border-sky-200 text-[#1F2937]',
-        badge: 'Sedang',
-        title: 'Kualitas Udara Dalam Kategori Sedang',
-        description: 'Terjadi peningkatan moderat partikulat; lanjutkan pemantauan berkala.',
-      };
-    }
-    return {
-      tone: 'bg-rose-50/85 border-rose-200 text-rose-950',
-      badge: indexMeta.label,
-      title: `Perhatian: Kualitas Udara ${indexMeta.label}`,
-      description: 'Konsentrasi partikulat meningkat di atas batas sedang. Periksa ventilasi dan sumber polutan sekitar.',
     };
-  }, [hasLatest, indexMeta, pm25Val]);
+  }, [chartTab]);
 
   return (
-    <div className="space-y-6 pb-16 lg:pb-6">
-      {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] text-[#059669] flex items-center justify-center shrink-0">
-            <BarChart2 className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] tracking-tight">
-              Dashboard
-            </h1>
-            <p className="text-xs sm:text-sm text-[#6B7280]">
-              Pantauan kualitas udara secara real-time
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Top Page Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#14281D] tracking-tight">
+            Monitoring Kualitas Udara
+          </h1>
+          <p className="text-xs sm:text-sm text-[#3D5347] mt-0.5">
+            Pembacaan langsung sensor SmartAir Node secara berkala
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {devices.length > 1 && (
-            <select
-              value={selectedDeviceId}
-              onChange={(e) => onChangeDeviceId(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-[#E5E7EB] text-xs font-semibold text-[#1F2937] focus:outline-none focus:border-[#059669]"
-              aria-label="Pilih perangkat"
-            >
-              <option value="all">Semua Perangkat</option>
-              {devices.map((d) => (
-                <option key={d.device_id} value={d.device_id}>
-                  {d.name} ({d.device_id})
-                </option>
-              ))}
-            </select>
-          )}
-
-          <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-[#E5E7EB] text-xs text-[#6B7280]">
-            <span
-              className={`w-2 h-2 rounded-full ${deviceStatus?.online
-                ? 'bg-[#059669]'
-                : deviceStatus?.status === 'offline'
-                  ? 'bg-[#EF4444]'
-                  : 'bg-slate-400'
-                }`}
-            />
-            <span>Data Terakhir: {formatDateTimeId(readingTimestamp)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold ${statusChipClass}`}
+            title={
+              activeDevice?.name
+                ? `${activeDevice.name}: ${statusLabel}`
+                : `Status perangkat: ${statusLabel}`
+            }
+            aria-label={`Status perangkat: ${statusLabel}`}
+          >
+            <span className={`status-dot ${statusDotClass}`} aria-hidden="true" />
+            <span>{statusLabel === 'Menunggu Data' ? 'Menunggu Data' : `Perangkat ${statusLabel}`}</span>
           </div>
+
+          {devices.length > 1 && (
+            <div>
+              <label htmlFor="monitor-device-select" className="sr-only">
+                Pilih perangkat
+              </label>
+              <select
+                id="monitor-device-select"
+                value={selectedDeviceId}
+                onChange={(e) => onChangeDeviceId(e.target.value)}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-white border border-[#7E9A8B] text-xs font-semibold text-[#14281D]"
+              >
+                <option value="all">Semua Perangkat</option>
+                {devices.map((d) => (
+                  <option key={d.device_id} value={d.device_id}>
+                    {d.name} ({d.device_id})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#EAF8F1] border border-[#D1FAE5] text-xs font-bold text-[#047857] transition-all duration-200 active:scale-[0.98] disabled:opacity-60"
-            title="Muat ulang data"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Segarkan</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{loading ? 'Memuat...' : 'Segarkan'}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {error && (
-        errorCode === 'DB_NOT_CONFIGURED' || healthStatus?.database?.configured === false ? (
-          <div className="bg-amber-50/90 rounded-2xl p-5 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Error Banner */}
+      {error &&
+        (errorCode === 'DB_NOT_CONFIGURED' || healthStatus?.database?.configured === false ? (
+          <div
+            role="alert"
+            className="bg-white rounded-2xl p-5 border border-[#F59E0B] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
             <div className="flex items-start gap-3">
-              <Database className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <Database className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <h3 className="text-sm font-bold text-[#1F2937]">Database TiDB Cloud Belum Dikonfigurasi</h3>
-                <p className="text-xs text-[#4B5563] mt-0.5">
-                  {error} Lengkapi variabel koneksi database pada file <code className="font-mono font-semibold">.env</code> (lihat <code className="font-mono font-semibold">.env.example</code>) lalu mulai ulang server backend.
+                <h2 className="text-sm font-bold text-[#14281D]">Database TiDB Cloud Belum Dikonfigurasi</h2>
+                <p className="text-xs text-[#3D5347] mt-1 leading-relaxed">
+                  {error} Lengkapi variabel koneksi pada file <code className="font-tabular font-semibold">.env</code>{' '}
+                  lalu mulai ulang server backend.
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onRefresh}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-amber-100/60 text-[#1F2937] border border-amber-200 shrink-0 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#F2FAF5] text-[#14281D] border border-[#7E9A8B] hover:bg-[#E6F5EC] shrink-0"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Coba Lagi
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Coba Lagi</span>
             </button>
           </div>
         ) : (
@@ -325,339 +482,353 @@ export default function MonitoringPage({
             message={error}
             onRetry={onRefresh}
           />
-        )
-      )}
+        ))}
 
-      {/* 5 Main Indicators Grid (Green Mockup Composition: Featured Gauge Left + 2x2 Cards Right) */}
-      <section aria-label="Lima Indikator Utama" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* 1. Indeks Polusi */}
-        <div className="lg:col-span-4">
-          <PollutionGauge indexMeta={indexMeta} updatedAt={readingTimestamp} pulse={indexPulse} />
-        </div>
-
-        <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* 2. Estimasi Partikulat / PM2.5 (Sharp GP2Y1010AU0F) */}
-          <div
-            className={`bg-white rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full transition-colors duration-300 hover:border-[#D1FAE5] ${pm25Pulse ? 'animate-live-pulse border-[#059669]/45' : 'border-[#E5E7EB]'
-              }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#1F2937]">Estimasi PM2.5</span>
-                <p className="text-[11px] text-[#6B7280]">Sharp GP2Y1010AU0F</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] text-[#059669] flex items-center justify-center shrink-0">
-                <Wind className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="my-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] font-mono transition-opacity duration-200">
-                  {pm25Val !== null ? pm25Val.toFixed(1) : '--'}
-                </span>
-                <span className="text-xs font-semibold text-[#6B7280]">µg/m³</span>
-              </div>
-              <div className="mt-2.5">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors duration-200 ${pm25Eval.badgeClass}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${pm25Eval.dotClass}`} />
-                  {pm25Eval.label}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-[#E5E7EB]/80 flex items-center justify-between text-[11px] text-[#6B7280]">
-              <span>{pm25Eval.calibrated ? 'Terkalibrasi' : 'Estimasi optik debu'}</span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {formatTimeShort(readingTimestamp)}
-              </span>
-            </div>
-          </div>
-
-          {/* 3. Gas MQ-135 */}
-          <div
-            className={`bg-white rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full transition-colors duration-300 hover:border-[#D1FAE5] ${gasPulse ? 'animate-live-pulse border-[#059669]/45' : 'border-[#E5E7EB]'
-              }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#1F2937]">Gas (MQ-135)</span>
-                <p className="text-[11px] text-[#6B7280]">Sensor SnO2</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5] text-[#047857] flex items-center justify-center shrink-0">
-                <CloudFog className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="my-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] font-mono transition-opacity duration-200">
-                  {gasEval.displayValue}
-                </span>
-                {gasEval.unit && (
-                  <span className="text-xs font-semibold text-[#6B7280]">{gasEval.unit}</span>
-                )}
-              </div>
-              <div className="mt-2.5">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors duration-200 ${gasEval.badgeClass}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${gasEval.dotClass}`} />
-                  {gasEval.statusLabel}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-[#E5E7EB]/80 flex items-center justify-between text-[11px] text-[#6B7280]">
-              <span className="truncate">{gasEval.calibrationLabel}</span>
-              <span className="inline-flex items-center gap-1 shrink-0">
-                <Clock className="w-3 h-3" />
-                {formatTimeShort(readingTimestamp)}
-              </span>
-            </div>
-          </div>
-
-          {/* 4. Suhu (DHT22) */}
-          <div
-            className={`bg-white rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full transition-colors duration-300 hover:border-[#D1FAE5] ${suhuPulse ? 'animate-live-pulse border-[#059669]/45' : 'border-[#E5E7EB]'
-              }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#1F2937]">Suhu</span>
-                <p className="text-[11px] text-[#6B7280]">DHT22</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
-                <Thermometer className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="my-3">
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] font-mono transition-opacity duration-200">
-                  {suhuVal !== null ? suhuVal.toFixed(1) : '--'}
-                </span>
-                <span className="text-xs font-semibold text-[#6B7280]">°C</span>
-              </div>
-              <div className="mt-2.5">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors duration-200 ${tempEval.badgeClass}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${tempEval.dotClass}`} />
-                  {tempEval.label}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-[#E5E7EB]/80 flex items-center justify-between text-[11px] text-[#6B7280]">
-              <span className="truncate" title={tempEval.comfortNote}>Termal ruang (SNI)</span>
-              <span className="inline-flex items-center gap-1 shrink-0">
-                <Clock className="w-3 h-3" />
-                {formatTimeShort(readingTimestamp)}
-              </span>
-            </div>
-          </div>
-
-          {/* 5. Kelembapan (DHT22) */}
-          <div
-            className={`bg-white rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full transition-colors duration-300 hover:border-[#D1FAE5] ${humPulse ? 'animate-live-pulse border-[#059669]/45' : 'border-[#E5E7EB]'
-              }`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#1F2937]">Kelembapan</span>
-                <p className="text-[11px] text-[#6B7280]">DHT22</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-600 flex items-center justify-center shrink-0">
-                <Droplets className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="my-3">
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] font-mono transition-opacity duration-200">
-                  {humVal !== null ? humVal.toFixed(1) : '--'}
-                </span>
-                <span className="text-xs font-semibold text-[#6B7280]">%</span>
-              </div>
-              <div className="mt-2.5">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-colors duration-200 ${humEval.badgeClass}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${humEval.dotClass}`} />
-                  {humEval.label}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2.5 border-t border-[#E5E7EB]/80 flex items-center justify-between text-[11px] text-[#6B7280]">
-              <span className="truncate">Kelembapan relatif</span>
-              <span className="inline-flex items-center gap-1 shrink-0">
-                <Clock className="w-3 h-3" />
-                {formatTimeShort(readingTimestamp)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Row 2: Grafik Kualitas Udara + Peta Lokasi Perangkat */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div
-          ref={chartContainerRef}
-          className="lg:col-span-7 bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card flex flex-col justify-between h-full"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 className="font-bold text-[#1F2937] text-base">Grafik Kualitas Udara</h2>
-              <p className="text-xs text-[#6B7280]">
-                Riwayat pembacaan sensor dari database untuk rentang terpilih
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4B5563] cursor-pointer mr-1">
-                <input
-                  type="checkbox"
-                  checked={showMqSeries}
-                  onChange={(e) => setShowMqSeries(e.target.checked)}
-                  className="rounded border-[#D1FAE5] text-[#059669] accent-[#059669]"
-                />
-                <span>MQ-135</span>
-              </label>
-
-              <select
-                value={selectedRange}
-                onChange={(e) => onChangeRange(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5] text-xs font-bold text-[#1F2937] focus:outline-none focus:border-[#059669]"
-                aria-label="Rentang waktu grafik"
-              >
-                {RANGE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {historyPoints.length > 0 ? (
-            <div className="h-64 sm:h-72 w-full">
-              {chartEntered && (
-                <Line key={`chart-${selectedRange}`} data={chartData} options={chartOptions} />
-              )}
-            </div>
-          ) : (
-            <div className="h-64 sm:h-72 flex items-center justify-center">
-              <EmptyState
-                title="Belum ada data grafik pada rentang ini"
-                description="Grafik akan otomatis terisi setelah perangkat mengirimkan data ke endpoint /api/readings."
+      {/* Main Mockup Grid: Left 9 Cols (Gauge + 2x2 Sensors + Chart) | Right 3 Cols (Status & Koneksi) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-9 space-y-5">
+          {/* Top Row: Ring Gauge + 2x2 Sensor Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-5">
+              <PollutionGauge
+                indexMeta={indexMeta}
+                pm25Val={pm25Val}
+                pm25Eval={pm25Eval}
+                updatedAt={readingTimestamp}
+                pulse={indexPulse}
               />
             </div>
-          )}
-        </div>
 
-        <div className="lg:col-span-5">
-          <DeviceMap
-            devices={devices}
-            selectedDeviceId={selectedDeviceId !== 'all' ? selectedDeviceId : activeDevice?.device_id}
-          />
-        </div>
-      </div>
-
-      {/* Row 3: Informasi Pendukung — Status Perangkat & Koneksi + Ringkasan Kondisi */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-6 bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-card flex flex-col justify-between h-full">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[#1F2937] text-sm sm:text-base flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-[#059669]" />
-              Status Perangkat &amp; Koneksi
-            </h3>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${deviceStatus?.online
-                ? 'bg-[#EAF8F1] text-[#047857] border-[#D1FAE5]'
-                : deviceStatus?.status === 'offline'
-                  ? 'bg-rose-50 text-rose-700 border-rose-200'
-                  : 'bg-slate-100 text-[#6B7280] border-[#E5E7EB]'
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* 1. PM2.5 */}
+              <div
+                className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between transition-colors ${
+                  pm25Pulse ? 'animate-live-pulse' : ''
                 }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${deviceStatus?.online
-                  ? 'bg-[#059669]'
-                  : deviceStatus?.status === 'offline'
-                    ? 'bg-[#EF4444]'
-                    : 'bg-slate-400'
-                  }`}
-              />
-              {deviceStatus?.label || 'Belum Ada Data'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5]/80">
-              <p className="text-[11px] text-[#6B7280] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#059669]" />
-                Data Terakhir Diterima
-              </p>
-              <p className="font-bold text-[#1F2937] mt-1">
-                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
-              </p>
-              {deviceStatus?.status === 'offline' && (
-                <p className="text-[10px] font-semibold text-amber-700 mt-0.5">
-                  Data tidak terkini (melewati batas waktu perangkat)
-                </p>
-              )}
-              {activeDevice?.last_rssi !== null && activeDevice?.last_rssi !== undefined && (
-                <p className="text-[10px] text-[#6B7280] mt-0.5 font-mono">
-                  Wi-Fi RSSI: {activeDevice.last_rssi} dBm
-                </p>
-              )}
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#F5FBF7] border border-[#D1FAE5]/80 sm:col-span-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Database className="w-4 h-4 text-[#059669] shrink-0" />
-                <div>
-                  <p className="font-bold text-[#1F2937]">Penyimpanan TiDB Cloud</p>
-                  <p className="text-[11px] text-[#6B7280]">
-                    {healthStatus?.database?.connected
-                      ? `Terhubung (${healthStatus.database.latency_ms ?? '-'} ms)`
-                      : healthStatus?.database?.message || 'Memeriksa status database...'}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#3D5347]">PM2.5</span>
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="font-tabular text-2xl sm:text-3xl font-extrabold text-[#14281D] leading-none">
+                        {pm25Val !== null ? pm25Val.toFixed(1) : '--'}
+                      </span>
+                      <span className="font-tabular text-xs font-semibold text-[#3D5347]">µg/m³</span>
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#E6F5EC] border border-[#DDE8E2] text-[#15803D] flex items-center justify-center shrink-0">
+                    <Wind className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${pm25Eval.badgeClass}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${pm25Eval.dotClass}`} aria-hidden="true" />
+                    <span>{pm25Eval.label}</span>
+                  </span>
+                  <p className="text-[11px] text-[#3D5347] leading-snug">
+                    {pm25Eval.ispu
+                      ? `Rentang ISPU ${pm25Eval.ispu} (${pm25Eval.min}-${pm25Eval.max >= 9999 ? '250+' : pm25Eval.max} µg/m³)`
+                      : 'Sensor optik Sharp GP2Y1010AU0F'}
                   </p>
                 </div>
               </div>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${healthStatus?.database?.connected
-                  ? 'bg-[#EAF8F1] text-[#047857] border-[#D1FAE5]'
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
-                  }`}
+
+              {/* 2. Gas MQ-135 */}
+              <div
+                className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between transition-colors ${
+                  gasPulse ? 'animate-live-pulse' : ''
+                }`}
               >
-                {healthStatus?.database?.connected ? 'Aktif' : 'Belum Terhubung'}
-              </span>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#3D5347]">Gas (MQ-135)</span>
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="font-tabular text-2xl sm:text-3xl font-extrabold text-[#14281D] leading-none">
+                        {gasEval.displayValue}
+                      </span>
+                      {gasEval.unit && (
+                        <span className="font-tabular text-xs font-semibold text-[#3D5347]">
+                          {gasEval.unit}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#E6F5EC] border border-[#DDE8E2] text-[#0B6E4F] flex items-center justify-center shrink-0">
+                    <CloudFog className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${gasEval.badgeClass}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${gasEval.dotClass}`} aria-hidden="true" />
+                    <span>{gasEval.statusLabel}</span>
+                  </span>
+                  <p className="text-[11px] text-[#3D5347] leading-snug">
+                    {gasEval.calibrationLabel} · Ambang normal &lt; 70 indeks
+                  </p>
+                </div>
+              </div>
+
+              {/* 3. Suhu */}
+              <div
+                className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between transition-colors ${
+                  suhuPulse ? 'animate-live-pulse' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#3D5347]">Suhu</span>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="font-tabular text-2xl sm:text-3xl font-extrabold text-[#14281D] leading-none">
+                        {suhuVal !== null ? suhuVal.toFixed(1) : '--'}
+                      </span>
+                      <span className="font-tabular text-xs font-semibold text-[#3D5347]">°C</span>
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#E6F3FA] border border-[#AED3EB] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <Thermometer className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${tempEval.badgeClass}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${tempEval.dotClass}`} aria-hidden="true" />
+                    <span>{tempEval.label}</span>
+                  </span>
+                  <p className="text-[11px] text-[#3D5347] leading-snug">
+                    {tempEval.comfortNote}
+                  </p>
+                </div>
+              </div>
+
+              {/* 4. Kelembapan */}
+              <div
+                className={`bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card flex flex-col justify-between transition-colors ${
+                  humPulse ? 'animate-live-pulse' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#3D5347]">Kelembapan</span>
+                    <div className="mt-1.5 flex items-baseline gap-1">
+                      <span className="font-tabular text-2xl sm:text-3xl font-extrabold text-[#14281D] leading-none">
+                        {humVal !== null ? humVal.toFixed(0) : '--'}
+                      </span>
+                      <span className="font-tabular text-xs font-semibold text-[#3D5347]">%</span>
+                    </div>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-[#E6F3FA] border border-[#AED3EB] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <Droplets className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${humEval.badgeClass}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${humEval.dotClass}`} aria-hidden="true" />
+                    <span>{humEval.label}</span>
+                  </span>
+                  <p className="text-[11px] text-[#3D5347] leading-snug">
+                    {humEval.comfortNote}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
+
+          {/* Parameter Trend Chart */}
+          <section className="bg-white rounded-2xl border border-[#DDE8E2] shadow-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DDE8E2] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#14281D]">Grafik Parameter</h2>
+                <p className="text-xs text-[#3D5347]">
+                  Tren perubahan sensor selama rentang waktu terpilih
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Pilih parameter grafik"
+                  className="inline-flex rounded-xl border border-[#DDE8E2] p-0.5 bg-[#F2FAF5]"
+                >
+                  {CHART_TABS.map((tab) => {
+                    const selected = chartTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setChartTab(tab.id)}
+                        className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors ${
+                          selected
+                            ? 'bg-[#15803D] text-white shadow-sm'
+                            : 'text-[#3D5347] hover:text-[#14281D]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label htmlFor="monitor-range-select" className="sr-only">
+                    Rentang waktu grafik
+                  </label>
+                  <select
+                    id="monitor-range-select"
+                    value={selectedRange}
+                    onChange={(e) => onChangeRange(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-xl bg-white border border-[#7E9A8B] text-xs font-semibold text-[#14281D]"
+                  >
+                    {RANGE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5">
+              {chartStats && (
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-[#DDE8E2] text-xs">
+                  <span className="font-semibold text-[#3D5347]">
+                    Ringkasan {chartStats.label}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 font-tabular">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F2FAF5] border border-[#DDE8E2] text-[#3D5347] font-semibold">
+                      Min: <strong className="text-[#14281D]">{chartStats.min}</strong> {chartStats.unit}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#E6F5EC] border border-[#DDE8E2] text-[#115E31] font-semibold">
+                      Rata-rata: <strong>{chartStats.avg}</strong> {chartStats.unit}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F2FAF5] border border-[#DDE8E2] text-[#3D5347] font-semibold">
+                      Maks: <strong className="text-[#14281D]">{chartStats.max}</strong> {chartStats.unit}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {historyPoints.length > 0 ? (
+                <div className="h-64 sm:h-72 w-full">
+                  <Line
+                    key={`chart-${selectedRange}-${chartTab}`}
+                    data={chartData}
+                    options={chartOptions}
+                  />
+                </div>
+              ) : (
+                <div className="h-56 flex items-center justify-center">
+                  <EmptyState
+                    title="Belum ada data grafik pada rentang ini"
+                    description="Grafik terisi otomatis saat perangkat ESP32 mengirimkan data pembacaan."
+                  />
+                </div>
+              )}
+            </div>
+          </section>
         </div>
 
-        <div className={`lg:col-span-6 rounded-2xl p-5 border shadow-card flex flex-col justify-between h-full ${summaryCard.tone}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/95 border border-[#E5E7EB] text-[#1F2937]">
-                {indexMeta?.calibrated ? (
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
+        {/* Right 3 Cols: Status Perangkat + Koneksi Sistem (Matching Mockup Right Column) */}
+        <aside className="xl:col-span-3 space-y-4">
+          <div className="bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card text-center space-y-3">
+            <h2 className="text-sm font-bold text-[#14281D] text-left">Status Perangkat</h2>
+
+            <div className="py-3 flex flex-col items-center">
+              <div
+                className={`w-14 h-14 rounded-full flex items-center justify-center mb-2.5 ${
+                  isOnline
+                    ? 'bg-[#E6F5EC] text-[#15803D]'
+                    : 'bg-[#FCEAE8] text-[#DC2626]'
+                }`}
+              >
+                {isOnline ? (
+                  <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
                 ) : (
-                  <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <WifiOff className="w-7 h-7" aria-hidden="true" />
                 )}
-                {summaryCard.badge}
-              </span>
-              <h3 className="text-base sm:text-lg font-extrabold text-[#1F2937]">
-                {summaryCard.title}
-              </h3>
-              <p className="text-xs text-[#4B5563] leading-relaxed">{summaryCard.description}</p>
+              </div>
+
+              <p className="text-base font-extrabold text-[#14281D]">
+                {isOnline ? 'ESP32 Terhubung' : 'ESP32 Offline'}
+              </p>
+              <p className="text-xs font-tabular text-[#3D5347] mt-0.5">
+                {activeDevice?.device_id || 'Menunggu ID node'}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-[#E6F5EC] text-xs space-y-1.5">
+              <div className="text-[#3D5347]">Terakhir Update</div>
+              <div className="font-tabular font-semibold text-[#14281D]">
+                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
+              </div>
+              {activeDevice?.last_rssi !== null && activeDevice?.last_rssi !== undefined && (
+                <div className="font-tabular text-[11px] text-[#3D5347]">
+                  Sinyal Wi-Fi: {activeDevice.last_rssi} dBm
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#E5E7EB]/80 flex items-center gap-2 text-[11px] text-[#6B7280]">
-            <Info className="w-4 h-4 text-[#059669] shrink-0" />
-            <span>
-              Kenyamanan suhu &amp; kelembapan (DHT22) dievaluasi terpisah berdasarkan SNI 03-6572-2001 dan tidak dicampur ke kategori polusi.
-            </span>
+          <div className="bg-white rounded-2xl p-5 border border-[#DDE8E2] shadow-card space-y-3">
+            <div className="flex items-center gap-2">
+              <Radio className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-[#14281D]">Koneksi Sistem</h2>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#3D5347]">Database TiDB</span>
+                <span
+                  className={`inline-flex items-center gap-1.5 font-semibold ${
+                    healthStatus?.database?.connected ? 'text-[#15803D]' : 'text-[#D97706]'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      healthStatus?.database?.connected ? 'bg-[#15803D]' : 'bg-[#D97706]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{healthStatus?.database?.connected ? 'Terhubung' : 'Memeriksa'}</span>
+                </span>
+              </div>
+
+              {healthStatus?.database?.latency_ms !== undefined && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#3D5347]">Latensi Server</span>
+                  <span className="font-tabular font-semibold text-[#14281D]">
+                    {healthStatus.database.latency_ms} ms
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#3D5347]">Perangkat Aktif</span>
+                <span className="font-tabular font-semibold text-[#14281D] truncate max-w-[140px]">
+                  {activeDevice?.name || 'SmartAir Node'}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
+        </aside>
+      </div>
+
+      {/* Bottom Full-Width Interactive Device Map */}
+      <div>
+        <DeviceMap
+          devices={devices}
+          selectedDeviceId={selectedDeviceId !== 'all' ? selectedDeviceId : activeDevice?.device_id}
+          heightClass="h-64 sm:h-72"
+        />
       </div>
     </div>
   );

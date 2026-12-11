@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
-import { DashboardAtmosphere } from './components/AtmosphereBg';
 import LandingPage from './pages/LandingPage';
 import MonitoringPage from './pages/MonitoringPage';
 import HistoryPage from './pages/HistoryPage';
@@ -12,10 +11,32 @@ import AboutPage from './pages/AboutPage';
 import SettingsPage from './pages/SettingsPage';
 import { fetchHealthStatus, fetchLatestTelemetry } from './services/api';
 import { DEFAULT_SYSTEM_SETTINGS, formatDateTimeId } from './utils/constants';
+import { useTheme } from './hooks/useTheme';
 
 function AppContent() {
   const location = useLocation();
   const isDashboard = location.pathname.startsWith('/dashboard');
+  const { theme, toggleTheme } = useTheme();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('smartair-sidebar-collapsed');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('smartair-sidebar-collapsed', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const [selectedDeviceId, setSelectedDeviceId] = useState('all');
   const [selectedRange, setSelectedRange] = useState('24h');
@@ -82,7 +103,6 @@ function AppContent() {
     }
   }, [selectedRange, selectedDeviceId]);
 
-  // Polling sesuai interval yang dikonfigurasi pada database (Pengaturan)
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -118,11 +138,17 @@ function AppContent() {
     ? `Update ${formatDateTimeId(latestData.measured_at)}`
     : 'Menunggu data sensor...';
 
+  const sidebarOffsetClass = sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[244px]';
+
   return (
-    <div
-      className="min-h-screen flex flex-col font-sans relative bg-[#EAF8F1] text-[#1F2937]"
-    >
-      {isDashboard && <DashboardAtmosphere />}
+    <div className="min-h-dvh flex flex-col font-sans bg-[#F2FAF5] text-[#14281D]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-[#15803D] focus:text-white focus:font-semibold focus:text-sm"
+      >
+        Langsung ke konten utama
+      </a>
+
       {!isDashboard ? (
         <Header deviceStatus={deviceStatus} />
       ) : (
@@ -130,89 +156,105 @@ function AppContent() {
           deviceStatus={deviceStatus}
           lastUpdateText={lastUpdateText}
           unreadNotifications={unreadNotifications}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={handleToggleSidebar}
         />
       )}
 
       <main
-        className={`relative z-10 flex-1 ${
-          isDashboard
-            ? `lg:pl-64 ${settingsSummary.display_density === 'compact' ? 'p-3 sm:p-5' : 'p-4 sm:p-6 lg:p-8'} max-w-[1440px] mx-auto w-full`
-            : ''
+        id="main-content"
+        className={`flex-1 transition-[padding] duration-200 ${
+          isDashboard ? `${sidebarOffsetClass} pb-24 sm:pb-8` : ''
         }`}
       >
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <LandingPage
-                latestData={latestData}
-                deviceStatus={deviceStatus}
-              />
-            }
-          />
+        <div
+          className={
+            isDashboard
+              ? `max-w-[1360px] mx-auto w-full ${
+                  settingsSummary.display_density === 'compact'
+                    ? 'px-4 py-4 sm:px-6 sm:py-5 lg:px-8'
+                    : 'px-4 py-5 sm:px-6 sm:py-6 lg:px-10 xl:px-12 lg:py-8'
+                }`
+              : ''
+          }
+        >
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <LandingPage
+                  latestData={latestData}
+                  deviceStatus={deviceStatus}
+                  theme={theme}
+                />
+              }
+            />
 
-          <Route
-            path="/dashboard"
-            element={
-              <MonitoringPage
-                latestData={latestData}
-                indexMeta={indexMeta}
-                historyPoints={historyPoints}
-                devices={devices}
-                activeDevice={activeDevice}
-                selectedDeviceId={selectedDeviceId}
-                onChangeDeviceId={handleDeviceChange}
-                selectedRange={selectedRange}
-                onChangeRange={handleRangeChange}
-                deviceStatus={deviceStatus}
-                healthStatus={healthStatus}
-                loading={loadingTelemetry}
-                error={telemetryError}
-                errorCode={telemetryErrorCode}
-                onRefresh={() => loadData()}
-              />
-            }
-          />
+            <Route
+              path="/dashboard"
+              element={
+                <MonitoringPage
+                  latestData={latestData}
+                  indexMeta={indexMeta}
+                  historyPoints={historyPoints}
+                  devices={devices}
+                  activeDevice={activeDevice}
+                  selectedDeviceId={selectedDeviceId}
+                  onChangeDeviceId={handleDeviceChange}
+                  selectedRange={selectedRange}
+                  onChangeRange={handleRangeChange}
+                  deviceStatus={deviceStatus}
+                  healthStatus={healthStatus}
+                  loading={loadingTelemetry}
+                  error={telemetryError}
+                  errorCode={telemetryErrorCode}
+                  onRefresh={() => loadData()}
+                  theme={theme}
+                />
+              }
+            />
 
-          <Route path="/dashboard/monitoring" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard/riwayat" element={<HistoryPage />} />
-          <Route path="/dashboard/peta" element={<MapPage />} />
-          <Route
-            path="/dashboard/notifikasi"
-            element={<NotificationsPage onUnreadCountChange={setUnreadNotifications} />}
-          />
-          <Route path="/dashboard/tentang" element={<AboutPage />} />
-          <Route
-            path="/dashboard/pengaturan"
-            element={
-              <SettingsPage
-                healthStatus={healthStatus}
-                onSettingsSaved={handleSettingsSaved}
-              />
-            }
-          />
+            <Route path="/dashboard/monitoring" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard/riwayat" element={<HistoryPage theme={theme} />} />
+            <Route path="/dashboard/peta" element={<MapPage />} />
+            <Route
+              path="/dashboard/notifikasi"
+              element={<NotificationsPage onUnreadCountChange={setUnreadNotifications} />}
+            />
+            <Route path="/dashboard/tentang" element={<AboutPage />} />
+            <Route
+              path="/dashboard/pengaturan"
+              element={
+                <SettingsPage
+                  healthStatus={healthStatus}
+                  onSettingsSaved={handleSettingsSaved}
+                />
+              }
+            />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
       </main>
 
       <footer
-        className={`relative z-10 ${
-          isDashboard
-            ? 'lg:pl-64 hidden lg:block bg-white/90 backdrop-blur-md border-t border-[#E5E7EB]'
-            : 'bg-white border-t border-[#D1FAE5]'
-        } py-5 px-4 text-xs text-[#6B7280] mt-auto`}
+        className={`border-t border-[#DDE8E2] bg-white py-5 text-xs text-[#3D5347] mt-auto transition-[padding] duration-200 ${
+          isDashboard ? `${sidebarOffsetClass} hidden sm:block` : ''
+        }`}
       >
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-[#065F46]">
-              SmartAir Node
-            </span>
-            <span>— Monitoring Kualitas Udara IoT</span>
-          </div>
-          <div>
-            <span>Kelompok 5 • 2 TRI C • Politeknik Elektronika Negeri Surabaya</span>
-          </div>
+        <div
+          className={`${
+            isDashboard
+              ? 'max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12'
+              : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'
+          } flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left`}
+        >
+          <p className="font-medium text-[#3D5347]">
+            Project Based Learning (PBL) · Tema Smart City
+          </p>
+          <p className="font-medium text-[#3D5347]">
+            &copy; 2026 Smart Air Node. All Rights Reserved.
+          </p>
         </div>
       </footer>
     </div>

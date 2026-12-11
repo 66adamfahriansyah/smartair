@@ -1,272 +1,165 @@
 import React, { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  BarChart3,
-  MapPin,
-  Clock,
-  Bell,
-  ArrowRight,
+  Wind,
   Cpu,
   Radio,
   Database,
   Monitor,
-  Wind,
   BookOpen,
-  ShieldCheck,
+  CheckCircle2,
 } from 'lucide-react';
-import heroAccentBg from '../assets/background.png';
+import heroSurabayaBg from '../assets/background.png';
 import { useInViewOnce } from '../hooks/useMotion';
 
 const SmartAirNode3D = lazy(() => import('../components/SmartAirNode3D'));
 
 export default function LandingPage({ latestData, deviceStatus }) {
-  const [workflowRef, workflowVisible] = useInViewOnce({ threshold: 0.15 });
-  const [techRef, techVisible] = useInViewOnce({ threshold: 0.15 });
-
-  const features = [
-    {
-      icon: Activity,
-      title: 'Monitoring Real-Time',
-      desc: 'Pembaruan berkala kondisi partikulat, gas, suhu, dan kelembapan.',
-    },
-    {
-      icon: BarChart3,
-      title: 'Grafik Interaktif',
-      desc: 'Visualisasi tren antar parameter dalam berbagai rentang waktu.',
-    },
-    {
-      icon: MapPin,
-      title: 'Peta Lokasi Perangkat',
-      desc: 'Pantau posisi titik sensor pada peta interaktif OpenStreetMap.',
-    },
-    {
-      icon: Clock,
-      title: 'Riwayat Pengukuran',
-      desc: 'Telusuri data historis tersimpan dengan filter serta ekspor CSV.',
-    },
-    {
-      icon: Bell,
-      title: 'Notifikasi Peringatan',
-      desc: 'Pencatatan kejadian otomatis saat pembacaan melewati ambang batas.',
-    },
-  ];
+  const [workflowRef, workflowVisible] = useInViewOnce({ threshold: 0.12 });
+  const [aboutRef, aboutVisible] = useInViewOnce({ threshold: 0.12 });
 
   const workflowSteps = [
     {
       step: '01',
       icon: Wind,
-      title: 'Sensor Membaca Kondisi Lingkungan',
-      desc: 'Sharp GP2Y1010AU0F mendeteksi partikulat debu, MQ-135 merespons gas, dan DHT22 mengukur suhu serta kelembapan.',
+      title: 'Sensor Membaca Udara',
+      desc: 'Sharp GP2Y1010AU0F membaca partikulat debu, MQ-135 mendeteksi gas, dan DHT22 mengukur suhu serta kelembapan.',
     },
     {
       step: '02',
       icon: Cpu,
-      title: 'ESP32 Memproses Pembacaan',
-      desc: 'Mikrokontroler membaca sinyal analog dan digital sensor lalu menyusun payload terstruktur.',
+      title: 'ESP32 Mengolah Data',
+      desc: 'Mikrokontroler membaca sinyal sensor, menampilkannya di layar OLED perangkat, lalu menyusun paket JSON.',
     },
     {
       step: '03',
       icon: Radio,
-      title: 'Data Dikirim ke Server',
-      desc: 'Payload dikirim melalui HTTPS REST API yang terautentikasi atau diteruskan lewat broker MQTT.',
+      title: 'Kirim ke Server',
+      desc: 'Data dikirim melalui koneksi Wi-Fi langsung ke endpoint HTTPS API backend terautentikasi.',
     },
     {
       step: '04',
       icon: Database,
-      title: 'Disimpan di Database',
-      desc: 'Backend Node.js + Express memvalidasi data, mengevaluasi ambang peringatan, dan menyimpan ke TiDB Cloud.',
+      title: 'Tersimpan di Database',
+      desc: 'Backend Express memvalidasi data, mengevaluasi ambang peringatan, dan menyimpan ke TiDB Cloud.',
     },
     {
       step: '05',
       icon: Monitor,
-      title: 'Ditampilkan di Website',
-      desc: 'Dashboard menyajikan lima indikator utama, grafik historis, peta perangkat, dan notifikasi sistem.',
+      title: 'Tampil di Dashboard',
+      desc: 'Pengguna memantau kondisi udara terkini, grafik tren, peta perangkat, dan log notifikasi dari web.',
     },
   ];
 
-  const hardwareStack = [
-    { name: 'ESP32', role: 'Mikrokontroler Wi-Fi IoT' },
-    { name: 'Sharp GP2Y1010AU0F', role: 'Sensor Debu Optik' },
-    { name: 'MQ-135', role: 'Sensor Respons Gas SnO2' },
-    { name: 'DHT22', role: 'Sensor Suhu & Kelembapan' },
+  const techStack = [
+    'ESP32 Wi-Fi',
+    'Sharp GP2Y1010AU0F',
+    'MQ-135',
+    'DHT22',
+    '3 LED + 1 Buzzer',
+    'HTTPS API',
+    'Node.js + Express',
+    'TiDB Cloud',
   ];
 
-  const platformStack = [
-    { name: 'MQTT & HTTPS API', role: 'Komunikasi Telemetri' },
-    { name: 'Node.js + Express', role: 'Backend REST API Serverless' },
-    { name: 'TiDB Cloud', role: 'Database Relasional MySQL-Compatible' },
-    { name: 'React + Tailwind + Leaflet', role: 'Antarmuka Web & Peta Interaktif' },
+  const quickLinks = [
+    { to: '/dashboard', label: 'Dashboard Monitoring' },
+    { to: '/dashboard/riwayat', label: 'Riwayat Data & CSV' },
+    { to: '/dashboard/peta', label: 'Peta Lokasi Node' },
+    { to: '/dashboard/notifikasi', label: 'Notifikasi Peringatan' },
   ];
 
   return (
-    <div id="beranda" className="bg-[#EAF8F1] text-[#1F2937] overflow-x-hidden">
-      {/* Hero Section: background.png menonjol + Living Air + Model 3D Transparan */}
-      <section className="relative overflow-hidden bg-[#EAF8F1] border-b border-[#D1FAE5]">
-        {/* Lapisan background.png sebagai gambar utama hero yang jelas */}
-        <div
-          className="absolute inset-0 bg-no-repeat bg-cover bg-center sm:bg-right-bottom opacity-100 pointer-events-none select-none"
-          style={{ backgroundImage: `url(${heroAccentBg})` }}
-          aria-hidden="true"
-        />
-        {/* Veil keterbacaan tipis hanya di sisi kiri agar teks tetap kontras tanpa menutupi gambar */}
-        <div
-          className="absolute inset-0 bg-gradient-to-b from-[#EAF8F1]/55 via-[#EAF8F1]/15 to-transparent lg:bg-gradient-to-r lg:from-[#EAF8F1]/65 lg:via-[#EAF8F1]/20 lg:to-transparent pointer-events-none select-none"
+    <div id="beranda" className="bg-[#F2FAF5] text-[#14281D] overflow-x-clip">
+      {/* Section 1: Hero dengan background.png tampil utuh tanpa lapisan penutup */}
+      <section className="relative overflow-hidden bg-white border-b border-[#DDE8E2] lg:min-h-[calc(100dvh-4.5rem)] lg:flex lg:flex-col lg:justify-center">
+        <img
+          src={heroSurabayaBg}
+          alt=""
+          width="1920"
+          height="1080"
+          fetchPriority="high"
+          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
           aria-hidden="true"
         />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            {/* Kolom Kiri: Teks Pengenalan */}
+        {/* Local readability scrim only on narrow mobile screens where text overlaps trees */}
+        <div
+          className="lg:hidden absolute inset-0 bg-white/70 pointer-events-none select-none"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-8 sm:pt-10 sm:pb-9 lg:py-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+            {/* Left Column: Headline, Deskripsi Langsung (Bebas Gaya AI), dan Dua Tombol */}
             <div className="lg:col-span-6 space-y-5">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 border border-[#059669]/20 text-[#047857] text-xs font-bold shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-[#059669]" />
-                Sistem Monitoring Kualitas Udara IoT
-              </div>
+              <h1 className="text-[clamp(2.125rem,1.5rem+2.3vw,3.35rem)] font-extrabold text-[#0B3D26] tracking-[-0.025em] leading-[1.12] [text-shadow:0_1px_12px_rgba(255,255,255,0.65)]">
+                Kenali Kualitas Udara{' '}
+                <span className="text-[#115E31]">di Sekitarmu</span>
+              </h1>
 
-              <div className="space-y-2.5">
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1F2937] tracking-tight leading-[1.15]">
-                  SmartAir Node
-                </h1>
-                <p className="text-xl sm:text-2xl lg:text-[32px] font-extrabold text-[#047857] tracking-tight leading-snug">
-                  Pantau Kualitas Udara di Sekitarmu, Real-Time.
-                </p>
-              </div>
-
-              <p className="text-sm sm:text-base text-[#1F2937]/85 leading-relaxed max-w-xl font-medium">
-                Sistem pemantauan kualitas udara berbasis IoT yang membaca kondisi lingkungan melalui
-                sensor partikulat, gas, suhu, serta kelembapan pada mikrokontroler ESP32, lalu
-                menyajikan hasil pengukurannya secara langsung melalui dashboard interaktif.
+              <p className="text-base sm:text-lg text-[#0F291E] leading-relaxed max-w-xl font-medium [text-shadow:0_1px_8px_rgba(255,255,255,0.75)]">
+                Sistem pemantauan kualitas udara berbasis IoT yang membaca partikulat debu, gas,
+                suhu, dan kelembapan melalui ESP32, lalu menampilkan hasil pengukurannya langsung
+                di dashboard.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 <Link
                   to="/dashboard"
-                  className="group inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-[#059669]/20 transition-all duration-200 active:translate-y-[1px]"
+                  className="inline-flex items-center justify-center min-h-[46px] px-6 py-3 rounded-full bg-[#15803D] hover:bg-[#166534] text-white font-semibold text-sm shadow-sm transition-colors"
                 >
-                  <span>Lihat Dashboard</span>
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  <span>Mulai Monitoring</span>
                 </Link>
 
                 <a
                   href="#cara-kerja"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/95 hover:bg-[#F5FBF7] text-[#1F2937] hover:text-[#047857] font-semibold text-sm border border-[#E5E7EB] shadow-sm transition-all duration-200 active:translate-y-[1px]"
+                  className="inline-flex items-center justify-center min-h-[46px] px-6 py-3 rounded-full bg-white hover:bg-[#E6F5EC] text-[#0B3D26] font-semibold text-sm border border-[#7E9A8B] shadow-sm transition-colors"
                 >
-                  <span>Pelajari Lebih Lanjut</span>
+                  Lihat Alur Sistem
                 </a>
               </div>
-
-              <p className="text-xs text-[#1F2937]/75 pt-1 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#059669] shrink-0" />
-                <span>
-                  Dilengkapi model 3D interaktif dengan layar OLED yang menampilkan pembacaan sensor saat data tersedia.
-                </span>
-              </p>
             </div>
 
-            {/* Kolom Kanan: Living Air Streams + Model 3D Transparan */}
-            <div className="lg:col-span-6 flex justify-center relative">
-              {/* Cahaya lembut di belakang perangkat tanpa menutupi ilustrasi kota */}
-              <div
-                className="absolute inset-8 rounded-full bg-white/25 blur-2xl animate-living-glow pointer-events-none"
-                aria-hidden="true"
-              />
-
-              {/* Garis lengkung aliran udara Living Air (hanya di area belakang model 3D, tidak melewati teks) */}
-              <svg
-                className="absolute inset-0 w-full h-full pointer-events-none select-none"
-                viewBox="0 0 520 460"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M20,150 C140,95 290,210 495,120"
-                  stroke="#059669"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  className="animate-living-air-1"
-                />
-                <path
-                  d="M35,245 C175,185 320,295 505,215"
-                  stroke="#047857"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  className="animate-living-air-2"
-                />
-                <path
-                  d="M15,325 C165,275 305,365 485,305"
-                  stroke="#10B981"
-                  strokeWidth="1.1"
-                  strokeLinecap="round"
-                  className="animate-living-air-3"
-                />
-              </svg>
-
-              <div className="w-full max-w-lg relative z-10">
+            {/* Right Column: Clean 3D Hardware Model Floating Directly Over Backdrop */}
+            <div className="lg:col-span-6 flex justify-center">
+              <div className="w-full max-w-lg">
                 <Suspense
                   fallback={
-                    <div className="w-full h-[400px] sm:h-[460px] flex flex-col items-center justify-center text-xs font-semibold text-[#059669]">
-                      <div className="w-9 h-9 rounded-full border-2 border-[#059669] border-t-transparent animate-spin mb-2.5" />
-                      Memuat visual 3D SmartAir Node...
+                    <div className="w-full h-[340px] sm:h-[400px] lg:h-[450px] flex items-center justify-center text-xs font-semibold text-[#15803D]">
+                      Memuat tampilan 3D SmartAir Node...
                     </div>
                   }
                 >
-                  <SmartAirNode3D
-                    latestData={latestData}
-                    deviceStatus={deviceStatus}
-                  />
+                  <SmartAirNode3D latestData={latestData} deviceStatus={deviceStatus} />
                 </Suspense>
               </div>
             </div>
           </div>
-
-          {/* Strip 5 Fitur Utama */}
-          <div id="fitur" className="scroll-mt-20 mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {features.map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <div
-                  key={feat.title}
-                  className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 border border-[#D1FAE5] shadow-sm hover:border-[#059669]/40 transition-colors duration-200 flex items-start gap-3"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] text-[#059669] flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-xs sm:text-sm font-bold text-[#1F2937] leading-snug">{feat.title}</h2>
-                    <p className="text-[11px] text-[#6B7280] leading-relaxed mt-1">{feat.desc}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </section>
 
-      {/* Bagaimana Cara Kerjanya? */}
-      <section id="cara-kerja" ref={workflowRef} className="scroll-mt-20 bg-white border-b border-[#E5E7EB]">
+      {/* Section 2: 5 Langkah Alur Kerja Sistem */}
+      <section id="cara-kerja" ref={workflowRef} className="scroll-mt-20 bg-white border-b border-[#DDE8E2]">
         <div
-          className={`max-w-7xl mx-auto py-14 sm:py-16 px-4 sm:px-6 lg:px-8 transition-all duration-500 ${
-            workflowVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
-          }`}
+          className={`max-w-7xl mx-auto py-14 sm:py-16 px-4 sm:px-6 lg:px-8 transition-all duration-500 ${workflowVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+            }`}
         >
           <div className="max-w-2xl mb-10">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#059669]">
-              Alur Sistem
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] mt-1">
-              Bagaimana Cara Kerjanya?
+            <p className="text-xs font-bold text-[#15803D] uppercase tracking-wider">Alur Sistem</p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#14281D] mt-1 tracking-tight">
+              Cara Kerja SmartAir Node
             </h2>
-            <p className="text-sm text-[#6B7280] mt-2">
-              Alur akuisisi data dari sensor perangkat keras hingga tampil di antarmuka pemantauan.
+            <p className="text-sm text-[#3D5347] mt-2 leading-relaxed">
+              Lima tahap pemrosesan data dari pembacaan sensor di titik pemasangan hingga tampil
+              di dashboard monitoring.
             </p>
           </div>
 
           <div className="relative">
             <div
-              className={`hidden lg:block absolute top-6 left-8 right-8 h-px bg-[#D1FAE5] origin-left transition-transform duration-700 ${
-                workflowVisible ? 'scale-x-100' : 'scale-x-0'
-              }`}
+              className={`hidden lg:block absolute top-6 left-8 right-8 h-px bg-[#DDE8E2] origin-left transition-transform duration-700 motion-reduce:transition-none ${workflowVisible ? 'scale-x-100' : 'scale-x-0'
+                }`}
               aria-hidden="true"
             />
             <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 relative">
@@ -275,19 +168,19 @@ export default function LandingPage({ latestData, deviceStatus }) {
                 return (
                   <li
                     key={item.step}
-                    className="relative flex flex-col transition-all duration-500"
-                    style={{ transitionDelay: workflowVisible ? `${idx * 75}ms` : '0ms' }}
+                    className="relative flex flex-col transition-all duration-500 motion-reduce:transition-none"
+                    style={{ transitionDelay: workflowVisible ? `${idx * 65}ms` : '0ms' }}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#EAF8F1] border border-[#D1FAE5] text-[#059669] flex items-center justify-center relative z-10 shrink-0">
-                        <Icon className="w-5 h-5" />
+                      <div className="w-12 h-12 rounded-2xl bg-[#E6F5EC] border border-[#DDE8E2] text-[#15803D] flex items-center justify-center relative z-10 shrink-0">
+                        <Icon className="w-5 h-5" aria-hidden="true" />
                       </div>
-                      <span className="text-xs font-extrabold text-[#047857] bg-[#D1FAE5]/70 px-2.5 py-0.5 rounded-full">
+                      <span className="font-tabular text-xs font-bold text-[#15803D] bg-[#E6F5EC] border border-[#DDE8E2] px-2.5 py-0.5 rounded-md">
                         Langkah {item.step}
                       </span>
                     </div>
-                    <h3 className="text-sm font-bold text-[#1F2937] mb-1.5">{item.title}</h3>
-                    <p className="text-xs text-[#6B7280] leading-relaxed">{item.desc}</p>
+                    <h3 className="text-sm font-bold text-[#14281D] mb-1.5">{item.title}</h3>
+                    <p className="text-xs text-[#3D5347] leading-relaxed">{item.desc}</p>
                   </li>
                 );
               })}
@@ -296,62 +189,97 @@ export default function LandingPage({ latestData, deviceStatus }) {
         </div>
       </section>
 
-      {/* Arsitektur Teknologi */}
-      <section ref={techRef} className="bg-[#F5FBF7]">
+      {/* Section 3: Mengenal SmartAir Node & Teknologi (Matches Bottom Mockup Panel + Skyline Silhouette) */}
+      <section id="spesifikasi" ref={aboutRef} className="scroll-mt-20 relative bg-[#F2FAF5] overflow-hidden">
+        {/* Subtle green Surabaya skyline silhouette at bottom */}
+        <svg
+          className="absolute bottom-0 left-0 w-full h-24 sm:h-32 text-[#15803D]/[0.09] pointer-events-none select-none"
+          viewBox="0 0 1440 160"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            fill="currentColor"
+            d="M0,160 L0,115 L45,115 L45,85 L80,85 L80,115 L125,115 L125,65 L165,65 L165,115 L220,115 L220,95 L260,95 L260,115 L330,115 L330,50 L375,50 L375,115 L440,115 L440,80 L485,80 L485,115 L570,115 L570,58 L615,58 L615,115 L690,115 L690,90 L735,90 L735,115 L825,115 L825,42 L870,42 L870,115 L940,115 L940,76 L985,76 L985,115 L1075,115 L1075,64 L1120,64 L1120,115 L1195,115 L1195,88 L1240,88 L1240,115 L1330,115 L1330,60 L1375,60 L1375,115 L1440,115 L1440,160 Z"
+          />
+        </svg>
+
         <div
-          className={`max-w-7xl mx-auto py-14 sm:py-16 px-4 sm:px-6 lg:px-8 transition-all duration-500 ${
-            techVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
-          }`}
+          className={`relative z-10 max-w-7xl mx-auto py-14 sm:py-16 px-4 sm:px-6 lg:px-8 transition-all duration-500 ${aboutVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+            }`}
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5 space-y-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#059669]">
-                Arsitektur Teknologi
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1F2937] leading-tight">
-                Perangkat Keras, Backend, dan Infrastruktur Cloud
-              </h2>
-              <p className="text-sm text-[#6B7280] leading-relaxed">
-                Setiap pembacaan sensor dari node ESP32 dikirim menuju backend serverless dan dicatat di TiDB Cloud dengan pemisahan antara nilai mentah, estimasi konversi, serta acuan standar ilmiah.
+              <p className="text-xs font-bold text-[#15803D] uppercase tracking-wider">
+                Mengenal SmartAir Node
               </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#14281D] leading-tight">
+                Pemantauan Udara Terbuka untuk Sekolah &amp; Kampus
+              </h2>
+              <p className="text-sm text-[#3D5347] leading-relaxed">
+                Dikembangkan oleh Kelompok 5 (2 TRI C, Politeknik Elektronika Negeri Surabaya)
+                dalam Project Based Learning (PBL) bertema Smart City menggunakan ESP32 dan sensor
+                lingkungan untuk memantau kualitas udara secara berkelanjutan.
+              </p>
+
+              <ul className="space-y-2 text-xs text-[#14281D] pt-1">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                  <span>Pemantauan langsung konsentrasi PM2.5, gas, suhu, dan kelembapan</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                  <span>Riwayat pengukuran tersimpan otomatis dengan fitur ekspor CSV</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                  <span>Peta titik lokasi node dan pencatatan notifikasi ambang batas</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                  <span>Indikator lokal pada perangkat: 3 LED (Hijau, Kuning, Merah) dan 1 buzzer peringatan</span>
+                </li>
+              </ul>
+
               <div className="pt-2">
                 <Link
                   to="/dashboard/tentang"
-                  className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-sm transition-all duration-200 active:translate-y-[1px]"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#15803D] hover:bg-[#166534] text-white font-semibold text-xs shadow-sm transition-colors"
                 >
-                  <BookOpen className="w-4 h-4" />
-                  <span>Baca Dokumentasi &amp; Referensi Ilmiah</span>
+                  <BookOpen className="w-4 h-4" aria-hidden="true" />
+                  <span>Lihat Profil Tim &amp; Referensi</span>
                 </Link>
               </div>
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-sm">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#047857] pb-3 mb-3 border-b border-[#EAF8F1]">
-                  Perangkat &amp; Sensor IoT
-                </h3>
-                <dl className="divide-y divide-[#EAF8F1]">
-                  {hardwareStack.map((tech) => (
-                    <div key={tech.name} className="py-2.5 first:pt-0 last:pb-0">
-                      <dt className="text-sm font-bold text-[#1F2937]">{tech.name}</dt>
-                      <dd className="text-xs text-[#6B7280] mt-0.5">{tech.role}</dd>
-                    </div>
+            <div className="lg:col-span-7 space-y-5">
+              <div className="bg-white rounded-2xl p-6 border border-[#DDE8E2] shadow-sm">
+                <h3 className="text-sm font-bold text-[#14281D] mb-3">Teknologi yang Digunakan</h3>
+                <div className="flex flex-wrap gap-2">
+                  {techStack.map((item) => (
+                    <span
+                      key={item}
+                      className="font-tabular text-xs font-semibold text-[#14281D] bg-[#E6F5EC] border border-[#DDE8E2] px-3 py-1.5 rounded-xl"
+                    >
+                      {item}
+                    </span>
                   ))}
-                </dl>
+                </div>
               </div>
 
-              <div className="bg-white rounded-2xl p-5 border border-[#E5E7EB] shadow-sm">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#047857] pb-3 mb-3 border-b border-[#EAF8F1]">
-                  Komunikasi, Backend &amp; Web
-                </h3>
-                <dl className="divide-y divide-[#EAF8F1]">
-                  {platformStack.map((tech) => (
-                    <div key={tech.name} className="py-2.5 first:pt-0 last:pb-0">
-                      <dt className="text-sm font-bold text-[#1F2937]">{tech.name}</dt>
-                      <dd className="text-xs text-[#6B7280] mt-0.5">{tech.role}</dd>
-                    </div>
+              <div className="bg-white rounded-2xl p-6 border border-[#DDE8E2] shadow-sm">
+                <h3 className="text-sm font-bold text-[#14281D] mb-3">Akses Cepat Dashboard</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {quickLinks.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className="flex items-center justify-between gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F2FAF5] hover:bg-[#E6F5EC] border border-[#7E9A8B] text-xs font-semibold text-[#14281D] transition-colors"
+                    >
+                      <span>{item.label}</span>
+                    </Link>
                   ))}
-                </dl>
+                </div>
               </div>
             </div>
           </div>

@@ -1,124 +1,157 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import smartAirLogo from '../assets/logo.png';
 
-export function SmartAirLogoMark({ className = 'w-8 h-8', light = false, variant = 'blue' }) {
-  const isGreen = variant === 'green';
+export function SmartAirLogoMark({ className = 'h-10 w-auto', alt = 'SmartAir Node' }) {
   return (
-    <svg className={className} viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path
-        d="M7 29c7-8 13 8 20 0s13 8 20 0M7 37c7-8 13 8 20 0s13 8 20 0"
-        stroke={light ? '#FFFFFF' : (isGreen ? '#059669' : '#087ECA')}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M23 20c0-7 5-12 13-13 0 8-4 13-12 14M22 22l10-10"
-        stroke={light ? '#BAE6FD' : (isGreen ? '#047857' : '#38BDF8')}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-    </svg>
+    <img
+      src={smartAirLogo}
+      alt={alt}
+      className={`${className} object-contain`}
+    />
   );
 }
 
 export default function Header({ deviceStatus }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const triggerRef = useRef(null);
 
-  const statusLabel = deviceStatus?.online
-    ? 'Perangkat Online'
-    : deviceStatus?.status === 'offline'
-    ? 'Perangkat Offline'
-    : 'Menunggu Data Tersimpan';
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
 
-  const statusDot = deviceStatus?.online
-    ? 'bg-[#059669]'
+  const online = Boolean(deviceStatus?.online);
+  const statusLabel = online
+    ? 'Online'
     : deviceStatus?.status === 'offline'
-    ? 'bg-[#EF4444]'
-    : 'bg-slate-400';
+    ? 'Offline'
+    : 'Menunggu Data';
+
+  const statusChipClass = online
+    ? 'chip-good'
+    : deviceStatus?.status === 'offline'
+    ? 'chip-crit'
+    : 'chip-neutral';
+
+  const statusDotClass = online
+    ? 'dot-good'
+    : deviceStatus?.status === 'offline'
+    ? 'dot-crit'
+    : 'dot-neutral';
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand */}
-        <Link to="/" className="flex items-center gap-2.5 group focus:outline-none">
-          <div className="w-9 h-9 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] flex items-center justify-center group-hover:scale-105 transition-transform">
-            <SmartAirLogoMark className="w-6 h-6" variant="green" />
-          </div>
-          <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#1F2937]">
-            SmartAir <span className="text-[#059669]">Node</span>
-          </span>
+    <header className="sticky top-0 z-40 bg-white border-b border-[#DDE8E2]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
+        <Link
+          to="/"
+          className="inline-flex items-center min-h-[44px] shrink-0"
+          aria-label="SmartAir Node Beranda"
+        >
+          <SmartAirLogoMark className="h-12 sm:h-14 w-auto" />
         </Link>
 
-        {/* Desktop Nav: Beranda, Fitur, Tentang, Dashboard */}
-        <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#6B7280]" aria-label="Navigasi utama">
-          <a href="#beranda" className="hover:text-[#059669] transition-colors">
+        <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#14281D]" aria-label="Navigasi beranda">
+          <a href="#beranda" className="py-2 hover:text-[#15803D] transition-colors">
             Beranda
           </a>
-          <a href="#fitur" className="hover:text-[#059669] transition-colors">
-            Fitur
+          <a href="#cara-kerja" className="py-2 hover:text-[#15803D] transition-colors">
+            Cara Kerja
           </a>
-          <Link to="/dashboard/tentang" className="hover:text-[#059669] transition-colors">
+          <a href="#spesifikasi" className="py-2 hover:text-[#15803D] transition-colors">
+            Perangkat
+          </a>
+          <Link to="/dashboard/tentang" className="py-2 hover:text-[#15803D] transition-colors">
             Tentang
-          </Link>
-          <Link
-            to="/dashboard"
-            className="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold shadow-sm transition-colors"
-          >
-            Dashboard
           </Link>
         </nav>
 
-        {/* Status Indicator + Mobile Menu Toggle */}
         <div className="flex items-center gap-2.5">
-          <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EAF8F1] border border-[#D1FAE5] text-xs font-semibold text-[#047857]">
-            <span className={`w-2 h-2 rounded-full ${statusDot}`} />
+          <div
+            className={`hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold border ${statusChipClass}`}
+          >
+            <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
             <span>{statusLabel}</span>
           </div>
 
+          <Link
+            to="/dashboard"
+            className="hidden md:inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-[#15803D] hover:bg-[#166534] text-white font-semibold text-sm transition-colors"
+          >
+            Dashboard
+          </Link>
+
           <button
+            ref={triggerRef}
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-2 rounded-xl text-[#1F2937] hover:bg-[#EAF8F1] transition-colors"
-            aria-label="Buka menu navigasi"
+            className="md:hidden inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-[#7E9A8B] bg-white text-[#14281D] hover:bg-[#E6F5EC] text-xs font-semibold transition-colors"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-landing-nav"
+            aria-label={mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? (
+              <X className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>Menu</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-[#E5E7EB] px-4 py-3 space-y-2 shadow-sm">
+        <nav
+          id="mobile-landing-nav"
+          aria-label="Navigasi mobile beranda"
+          className="md:hidden bg-white border-t border-[#DDE8E2] px-4 py-3 space-y-1.5 shadow-sm"
+        >
           <a
             href="#beranda"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#14281D] hover:bg-[#E6F5EC]"
           >
             Beranda
           </a>
           <a
-            href="#fitur"
+            href="#cara-kerja"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#14281D] hover:bg-[#E6F5EC]"
           >
-            Fitur
+            Cara Kerja
+          </a>
+          <a
+            href="#spesifikasi"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#14281D] hover:bg-[#E6F5EC]"
+          >
+            Perangkat
           </a>
           <Link
             to="/dashboard/tentang"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-xl text-sm font-semibold text-[#1F2937] hover:bg-[#F0FAF5]"
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#14281D] hover:bg-[#E6F5EC]"
           >
             Tentang
           </Link>
-          <Link
-            to="/dashboard"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-full text-sm font-bold text-center bg-[#059669] hover:bg-[#047857] text-white"
-          >
-            Dashboard
-          </Link>
-        </div>
+          <div className="pt-2 border-t border-[#DDE8E2]">
+            <Link
+              to="/dashboard"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center min-h-[44px] px-4 rounded-full text-sm font-semibold bg-[#15803D] hover:bg-[#166534] text-white"
+            >
+              Mulai Monitoring
+            </Link>
+          </div>
+        </nav>
       )}
     </header>
   );

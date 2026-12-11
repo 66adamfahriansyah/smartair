@@ -19,7 +19,6 @@
     "db:migrate": "node database/migrate.js",
     "db:migrate-legacy": "node database/migrate_legacy_data.js",
     "db:check": "node database/check_connection.js",
-    "worker:mqtt": "node backend/workers/mqttBridge.js",
     "test": "node --test backend/tests/*.test.js"
   },
   "dependencies": {
@@ -27,7 +26,6 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
-    "mqtt": "^5.10.1",
     "mysql2": "^3.12.0"
   }
 }

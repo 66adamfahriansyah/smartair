@@ -1,5 +1,5 @@
 /**
- * SmartAir Node — Konstanta Sistem & Standar Referensi Ilmiah Terverifikasi
+ * SmartAir Node: Konstanta Sistem & Standar Referensi Ilmiah Terverifikasi
  * Referensi:
  * 1. Permen LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020 tentang Indeks Standar Pencemar Udara (ISPU)
  * 2. WHO Global Air Quality Guidelines (2021), ISBN 978-92-4-003422-8
@@ -32,39 +32,28 @@ export const DEFAULT_SYSTEM_SETTINGS = {
 };
 
 export const ISPU_PM25_BREAKPOINTS = [
-  { min: 0, max: 15.5, ispu: '1 – 50', label: 'Baik', badgeClass: 'bg-[#EAF8F1] text-[#047857] border-[#D1FAE5]', dotClass: 'bg-[#059669]' },
-  { min: 15.6, max: 55.4, ispu: '51 – 100', label: 'Sedang', badgeClass: 'bg-sky-50 text-[#0369A1] border-sky-200', dotClass: 'bg-[#0284C7]' },
-  { min: 55.5, max: 150.4, ispu: '101 – 200', label: 'Tidak Sehat', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', dotClass: 'bg-[#F59E0B]' },
-  { min: 150.5, max: 250.4, ispu: '201 – 300', label: 'Sangat Tidak Sehat', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', dotClass: 'bg-[#EF4444]' },
-  { min: 250.5, max: 99999, ispu: '≥ 301', label: 'Berbahaya', badgeClass: 'bg-red-100 text-red-900 border-red-300', dotClass: 'bg-red-700' },
+  { min: 0, max: 15.5, ispu: '1-50', label: 'Baik', badgeClass: 'chip-good', dotClass: 'dot-good' },
+  { min: 15.6, max: 55.4, ispu: '51-100', label: 'Sedang', badgeClass: 'chip-mod', dotClass: 'dot-mod' },
+  { min: 55.5, max: 150.4, ispu: '101-200', label: 'Tidak Sehat', badgeClass: 'chip-warn', dotClass: 'dot-warn' },
+  { min: 150.5, max: 250.4, ispu: '201-300', label: 'Sangat Tidak Sehat', badgeClass: 'chip-crit', dotClass: 'dot-crit' },
+  { min: 250.5, max: 99999, ispu: '>= 301', label: 'Berbahaya', badgeClass: 'chip-crit', dotClass: 'dot-crit' },
 ];
 
-export function getPm25Evaluation(value, calibrationStatus = 'uncalibrated') {
+export function getPm25Evaluation(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return {
       label: 'Belum Ada Data',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      dotClass: 'bg-slate-400',
-      calibrated: false,
+      badgeClass: 'chip-neutral',
+      dotClass: 'dot-neutral',
+      code: 'BELUM_ADA_DATA',
     };
   }
   const v = Number(value);
-  const calibrated = calibrationStatus === 'lab_calibrated' || calibrationStatus === 'field_adjusted';
-
-  if (!calibrated) {
-    return {
-      label: 'Estimasi (Belum Kalibrasi)',
-      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-      dotClass: 'bg-[#F59E0B]',
-      calibrated: false,
-    };
-  }
-
-  if (v <= 15.5) return { ...ISPU_PM25_BREAKPOINTS[0], calibrated: true };
-  if (v <= 55.4) return { ...ISPU_PM25_BREAKPOINTS[1], calibrated: true };
-  if (v <= 150.4) return { ...ISPU_PM25_BREAKPOINTS[2], calibrated: true };
-  if (v <= 250.4) return { ...ISPU_PM25_BREAKPOINTS[3], calibrated: true };
-  return { ...ISPU_PM25_BREAKPOINTS[4], calibrated: true };
+  if (v <= 15.5) return { ...ISPU_PM25_BREAKPOINTS[0], code: 'BAIK' };
+  if (v <= 55.4) return { ...ISPU_PM25_BREAKPOINTS[1], code: 'SEDANG' };
+  if (v <= 150.4) return { ...ISPU_PM25_BREAKPOINTS[2], code: 'TIDAK_SEHAT' };
+  if (v <= 250.4) return { ...ISPU_PM25_BREAKPOINTS[3], code: 'SANGAT_TIDAK_SEHAT' };
+  return { ...ISPU_PM25_BREAKPOINTS[4], code: 'BERBAHAYA' };
 }
 
 export function getGasEvaluation(reading) {
@@ -73,9 +62,9 @@ export function getGasEvaluation(reading) {
       displayValue: '--',
       unit: '',
       statusLabel: 'Belum Ada Data',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      dotClass: 'bg-slate-400',
-      calibrationLabel: 'Belum Terkalibrasi ppm',
+      badgeClass: 'chip-neutral',
+      dotClass: 'dot-neutral',
+      calibrationLabel: 'Menunggu pembacaan',
     };
   }
 
@@ -85,43 +74,47 @@ export function getGasEvaluation(reading) {
     return {
       displayValue: mqAdc !== null && mqAdc !== undefined ? String(mqAdc) : '--',
       unit: mqAdc !== null && mqAdc !== undefined ? 'ADC' : '',
-      statusLabel: 'Pemanasan Sensor',
-      badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-      dotClass: 'bg-[#F59E0B]',
-      calibrationLabel: 'Sensor heater aktif',
+      statusLabel: 'Pemanasan',
+      badgeClass: 'chip-warn',
+      dotClass: 'dot-warn',
+      calibrationLabel: 'Heater sensor aktif',
     };
   }
 
   if (gasPpm !== null && gasPpm !== undefined && !Number.isNaN(Number(gasPpm))) {
+    const val = Number(gasPpm);
+    const high = val > 400;
     return {
-      displayValue: Number(gasPpm).toFixed(0),
+      displayValue: val.toFixed(0),
       unit: 'ppm',
-      statusLabel: 'Terkalibrasi',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      dotClass: 'bg-[#20B981]',
-      calibrationLabel: 'Kurva kalibrasi aktif',
+      statusLabel: high ? 'Waspada' : 'Normal',
+      badgeClass: high ? 'chip-warn' : 'chip-good',
+      dotClass: high ? 'dot-warn' : 'dot-good',
+      calibrationLabel: 'Pembacaan aktif',
     };
   }
 
   if (mqIndeks !== null && mqIndeks !== undefined && !Number.isNaN(Number(mqIndeks))) {
+    const val = Number(mqIndeks);
+    const high = val >= 70;
     return {
       displayValue: String(mqIndeks),
-      unit: 'indeks (0–100)',
-      statusLabel: 'Respons Relatif',
-      badgeClass: 'bg-sky-50 text-[#0369A1] border-sky-200',
-      dotClass: 'bg-[#0284C7]',
-      calibrationLabel: 'Belum kalibrasi ppm spesifik',
+      unit: 'indeks',
+      statusLabel: high ? 'Waspada' : 'Normal',
+      badgeClass: high ? 'chip-warn' : 'chip-good',
+      dotClass: high ? 'dot-warn' : 'dot-good',
+      calibrationLabel: 'Skala 0-100',
     };
   }
 
   if (mqAdc !== null && mqAdc !== undefined && !Number.isNaN(Number(mqAdc))) {
     return {
       displayValue: String(mqAdc),
-      unit: 'ADC (0–4095)',
-      statusLabel: 'Sinyal Mentah ADC',
-      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-      dotClass: 'bg-slate-500',
-      calibrationLabel: 'Belum kalibrasi ppm spesifik',
+      unit: 'ADC',
+      statusLabel: 'Normal',
+      badgeClass: 'chip-mod',
+      dotClass: 'dot-mod',
+      calibrationLabel: 'Sinyal 12-bit',
     };
   }
 
@@ -129,8 +122,8 @@ export function getGasEvaluation(reading) {
     displayValue: '--',
     unit: '',
     statusLabel: 'Tidak Tersedia',
-    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-    dotClass: 'bg-slate-400',
+    badgeClass: 'chip-neutral',
+    dotClass: 'dot-neutral',
     calibrationLabel: 'Data MQ-135 kosong',
   };
 }
@@ -141,35 +134,35 @@ export function getTemperatureEvaluation(val) {
       available: false,
       label: 'Tidak Tersedia',
       comfortNote: 'Data suhu belum diterima',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      dotClass: 'bg-slate-400',
+      badgeClass: 'chip-neutral',
+      dotClass: 'dot-neutral',
     };
   }
   const t = Number(val);
   if (t >= 20.0 && t <= 27.1) {
     return {
       available: true,
-      label: 'Tersedia • Nyaman (SNI)',
-      comfortNote: 'Dalam rentang suhu nyaman SNI 03-6572-2001 (≤ 27,1 °C)',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      dotClass: 'bg-[#20B981]',
+      label: 'Nyaman (SNI)',
+      comfortNote: 'Dalam rentang suhu nyaman SNI 03-6572-2001 (<= 27,1 °C)',
+      badgeClass: 'chip-good',
+      dotClass: 'dot-good',
     };
   }
   if (t > 27.1 && t <= 35.0) {
     return {
       available: true,
-      label: 'Tersedia • Hangat',
+      label: 'Hangat',
       comfortNote: 'Di atas batas suhu nyaman dalam ruang SNI 03-6572-2001 (27,1 °C)',
-      badgeClass: 'bg-sky-50 text-[#0369A1] border-sky-200',
-      dotClass: 'bg-[#0284C7]',
+      badgeClass: 'chip-mod',
+      dotClass: 'dot-mod',
     };
   }
   return {
     available: true,
-    label: 'Tersedia • Di Luar Nyaman',
+    label: 'Di Luar Nyaman',
     comfortNote: 'Di luar rentang kenyamanan termal ruangan standar',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    dotClass: 'bg-[#F59E0B]',
+    badgeClass: 'chip-warn',
+    dotClass: 'dot-warn',
   };
 }
 
@@ -179,35 +172,35 @@ export function getHumidityEvaluation(val) {
       available: false,
       label: 'Tidak Tersedia',
       comfortNote: 'Data kelembapan belum diterima',
-      badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
-      dotClass: 'bg-slate-400',
+      badgeClass: 'chip-neutral',
+      dotClass: 'dot-neutral',
     };
   }
   const h = Number(val);
   if (h >= 40 && h <= 60) {
     return {
       available: true,
-      label: 'Tersedia • Ideal (SNI)',
-      comfortNote: 'Sesuai rentang RH ruangan SNI 03-6572-2001 (40–60 %RH)',
-      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      dotClass: 'bg-[#20B981]',
+      label: 'Ideal (SNI)',
+      comfortNote: 'Sesuai rentang RH ruangan SNI 03-6572-2001 (40-60 %RH)',
+      badgeClass: 'chip-good',
+      dotClass: 'dot-good',
     };
   }
   if (h < 40) {
     return {
       available: true,
-      label: 'Tersedia • Kering (<40%)',
+      label: 'Kering (<40%)',
       comfortNote: 'Di bawah rentang kelembapan ruangan anjuran (bukan kategori polusi)',
-      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-      dotClass: 'bg-[#F59E0B]',
+      badgeClass: 'chip-warn',
+      dotClass: 'dot-warn',
     };
   }
   return {
     available: true,
-    label: 'Tersedia • Lembap (>60%)',
+    label: 'Lembap (>60%)',
     comfortNote: 'Di atas rentang ruangan anjuran SNI (bukan kategori polusi)',
-    badgeClass: 'bg-sky-50 text-[#0369A1] border-sky-200',
-    dotClass: 'bg-[#0284C7]',
+    badgeClass: 'chip-mod',
+    dotClass: 'dot-mod',
   };
 }
 

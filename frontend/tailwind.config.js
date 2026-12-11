@@ -7,39 +7,38 @@ export default {
   theme: {
     extend: {
       colors: {
-        ocean: {
-          deep: '#15324B',
-          primary: '#087ECA',
-          sky: '#38BDF8',
-          mist: '#DFF4FF',
-          ice: '#F4FAFE',
+        canvas: 'var(--bg-canvas)',
+        surface: 'var(--bg-surface)',
+        subtle: 'var(--bg-subtle)',
+        line: {
+          DEFAULT: 'var(--border-subtle)',
+          strong: 'var(--border-strong)',
+        },
+        ink: {
+          DEFAULT: 'var(--text-primary)',
+          muted: 'var(--text-secondary)',
         },
         brand: {
-          50: '#F4FAFE',
-          100: '#DFF4FF',
-          200: '#BAE6FD',
-          300: '#7DD3FC',
-          400: '#38BDF8',
-          500: '#0EA5E9',
-          600: '#087ECA',
-          700: '#0369A1',
-          800: '#0B4F82',
-          900: '#15324B',
-          950: '#0B1D2E',
+          DEFAULT: 'var(--brand-primary)',
+          hover: 'var(--brand-primary-hover)',
+          tint: 'var(--brand-tint)',
+          fg: 'var(--brand-on-primary)',
         },
-        status: {
-          good: '#059669',
-          warning: '#F59E0B',
-          error: '#EF4444',
-        }
+        accent: {
+          DEFAULT: 'var(--accent-signal)',
+          hover: 'var(--accent-signal-hover)',
+          fg: 'var(--accent-on-signal)',
+        },
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        'card': '0 4px 18px -2px rgba(5, 150, 105, 0.06), 0 2px 6px -1px rgba(31, 41, 55, 0.04)',
-        'card-hover': '0 10px 24px -4px rgba(5, 150, 105, 0.10), 0 4px 10px -2px rgba(31, 41, 55, 0.05)',
-      }
+        'card': '0 4px 18px -2px rgba(21, 128, 61, 0.07), 0 2px 6px -1px rgba(20, 40, 29, 0.04)',
+        'card-hover': '0 10px 24px -4px rgba(21, 128, 61, 0.12), 0 4px 10px -2px rgba(20, 40, 29, 0.05)',
+        'overlay': '0 12px 28px -6px rgba(20, 40, 29, 0.14)',
+      },
     },
   },
   plugins: [],

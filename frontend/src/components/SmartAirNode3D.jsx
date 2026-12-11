@@ -5,7 +5,7 @@ import { RotateCw, Pause, Play } from 'lucide-react';
 
 export default function SmartAirNode3D({ latestData = null, deviceStatus = null }) {
   const mountRef = useRef(null);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [webglError, setWebglError] = useState(false);
   const controlsRef = useRef(null);
@@ -40,11 +40,16 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     ? (latestData.status_udara === 'PERLU_KALIBRASI' ? 'ESTIMASI' : latestData.status_udara)
     : 'MENUNGGU';
 
-  // Pergantian halaman otomatis di layar OLED setiap 3.5 detik
+  // Pergantian halaman di layar OLED (berhenti otomatis jika prefers-reduced-motion aktif)
   useEffect(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return undefined;
     const timer = setInterval(() => {
       setActivePageIndex((prev) => (prev === 0 ? 1 : 0));
-    }, 3500);
+    }, 4500);
     return () => clearInterval(timer);
   }, []);
 
@@ -545,15 +550,18 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      {/* Canvas 3D Transparan Menyatu dengan Background (tanpa teks di sekelilingnya) */}
-      <div className="relative w-full h-[400px] sm:h-[460px] flex items-center justify-center">
+      <div className="relative w-full h-[340px] sm:h-[400px] lg:h-[450px] flex items-center justify-center">
         {webglError ? (
-          <div className="p-6 text-center text-xs text-[#6B7280]">
-            <p className="font-bold text-[#1F2937] mb-1">Pratinjau 3D Tidak Tersedia</p>
+          <div className="p-6 text-center text-xs text-ink-muted">
+            <p className="font-bold text-ink mb-1">Pratinjau 3D Tidak Tersedia</p>
             <p>Browser atau perangkat Anda saat ini tidak mendukung akselerasi WebGL.</p>
           </div>
         ) : (
-          <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+          <div
+            ref={mountRef}
+            className="w-full h-full cursor-grab active:cursor-grabbing"
+            aria-label="Model 3D interaktif perangkat SmartAir Node, seret untuk memutar"
+          />
         )}
       </div>
     </div>

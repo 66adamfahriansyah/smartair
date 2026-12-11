@@ -1,17 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Clock,
   MapPin,
   Bell,
-  Info,
+  BookOpen,
   Settings,
   Menu,
   X,
   Cpu,
   ArrowLeft,
-  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { SmartAirLogoMark } from './Header';
 
@@ -19,17 +20,42 @@ export default function Sidebar({
   deviceStatus,
   lastUpdateText,
   unreadNotifications = 0,
+  collapsed = true,
+  onToggleCollapse,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const mobileTriggerRef = useRef(null);
 
-  const menuItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-    { to: '/dashboard/riwayat', label: 'Riwayat Data', icon: Clock },
-    { to: '/dashboard/peta', label: 'Peta Lokasi', icon: MapPin },
-    { to: '/dashboard/notifikasi', label: 'Notifikasi', icon: Bell, badge: unreadNotifications },
-    { to: '/dashboard/tentang', label: 'Tentang', icon: Info },
-    { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: Settings },
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        mobileTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
+  const navGroups = [
+    {
+      heading: 'Pemantauan',
+      items: [
+        { to: '/dashboard', label: 'Monitoring', shortLabel: 'Pantau', icon: LayoutDashboard, exact: true },
+        { to: '/dashboard/riwayat', label: 'Riwayat Data', shortLabel: 'Riwayat', icon: Clock },
+        { to: '/dashboard/peta', label: 'Peta Lokasi', shortLabel: 'Peta', icon: MapPin },
+        { to: '/dashboard/notifikasi', label: 'Notifikasi', shortLabel: 'Alert', icon: Bell, badge: unreadNotifications },
+      ],
+    },
+    {
+      heading: 'Sistem',
+      items: [
+        { to: '/dashboard/pengaturan', label: 'Pengaturan', shortLabel: 'Atur', icon: Settings },
+        { to: '/dashboard/tentang', label: 'Tentang', shortLabel: 'Info', icon: BookOpen },
+      ],
+    },
   ];
 
   const isRouteActive = (item) => {
@@ -44,233 +70,296 @@ export default function Sidebar({
     ? 'Online'
     : deviceStatus?.status === 'offline'
     ? 'Offline'
-    : 'Belum Ada Data';
+    : 'Menunggu';
+
+  const statusChipClass = online
+    ? 'bg-[#E6F5EC] text-[#115E31] border-[#B2DFC4]'
+    : deviceStatus?.status === 'offline'
+    ? 'bg-[#FCEAE8] text-[#8E1C13] border-[#E8AFA9]'
+    : 'bg-[#EDF3F0] text-[#3D5347] border-[#CFE5D8]';
+
+  const statusDotClass = online
+    ? 'bg-[#15803D]'
+    : deviceStatus?.status === 'offline'
+    ? 'bg-[#DC2626]'
+    : 'bg-[#6E8578]';
 
   return (
     <>
-      {/* Mobile Top Header */}
-      <div className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 py-3 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#EAF8F1] border border-[#D1FAE5] flex items-center justify-center">
-            <SmartAirLogoMark className="w-5 h-5" variant="green" />
-          </div>
-          <span className="font-extrabold text-[#1F2937] text-base">
-            SmartAir <span className="text-[#059669]">Node</span>
-          </span>
+      {/* Mobile & Tablet Top Bar */}
+      <div className="lg:hidden sticky top-0 z-40 bg-white border-b border-[#DDE8E2] px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+        <Link
+          to="/"
+          className="inline-flex items-center min-h-[44px] shrink-0"
+          aria-label="SmartAir Node Beranda"
+        >
+          <SmartAirLogoMark className="h-9 w-auto" />
         </Link>
 
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-              online
-                ? 'bg-[#EAF8F1] text-[#047857] border-[#D1FAE5]'
-                : deviceStatus?.status === 'offline'
-                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : 'bg-slate-100 text-[#6B7280] border-[#E5E7EB]'
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusChipClass}`}
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                online ? 'bg-[#059669]' : deviceStatus?.status === 'offline' ? 'bg-[#EF4444]' : 'bg-slate-400'
-              }`}
-            />
-            {statusBadgeText}
+            <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
+            <span>{statusBadgeText}</span>
           </span>
 
           <button
+            ref={mobileTriggerRef}
             type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-2 rounded-lg text-[#1F2937] hover:bg-[#EAF8F1] transition-colors"
-            aria-label="Toggle Menu"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-[#7E9A8B] bg-white text-[#14281D] hover:bg-[#F2FAF5] text-xs font-semibold transition-colors"
+            aria-expanded={mobileOpen}
+            aria-controls="dashboard-drawer"
+            aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileOpen ? (
+              <X className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>Menu</span>
           </button>
         </div>
       </div>
 
-      {/* Backdrop for Mobile Drawer */}
+      {/* Mobile Drawer Backdrop */}
       {mobileOpen && (
         <div
-          onClick={() => setMobileOpen(false)}
-          className="lg:hidden fixed inset-0 z-40 bg-[#1F2937]/30 backdrop-blur-sm"
+          onClick={() => {
+            setMobileOpen(false);
+            mobileTriggerRef.current?.focus();
+          }}
+          className="lg:hidden fixed inset-0 z-40 bg-[#14281D]/35 backdrop-blur-sm"
+          aria-hidden="true"
         />
       )}
 
-      {/* Desktop & Drawer Sidebar (Gaya Hijau-Putih Bersih) */}
+      {/* Desktop Collapsible Icon-Rail & Mobile Drawer */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] text-[#1F2937] flex flex-col justify-between transition-transform duration-300 ease-in-out shadow-lg lg:shadow-none ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        id="dashboard-drawer"
+        aria-label="Navigasi Dashboard SmartAir Node"
+        className={`fixed top-0 bottom-0 left-0 z-50 bg-white border-r border-[#DDE8E2] text-[#14281D] flex flex-col justify-between transition-[transform,width] duration-200 ease-out shadow-overlay lg:shadow-none ${
+          collapsed ? 'w-64 lg:w-[72px]' : 'w-64 lg:w-[244px]'
+        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
-        {/* Top Brand + Nav */}
-        <div className="relative z-10 flex-1 overflow-y-auto">
-          <div className="px-5 py-5 border-b border-[#E5E7EB] flex items-center justify-between">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden">
+          {/* Brand Logo Header */}
+          <div
+            className={`h-16 border-b border-[#DDE8E2] flex items-center ${
+              collapsed ? 'justify-between px-4 lg:justify-center lg:px-2' : 'justify-between px-4'
+            }`}
+          >
             <Link
               to="/"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2.5 group"
+              className="flex items-center gap-2.5 min-h-[44px] min-w-0"
+              aria-label="SmartAir Node Beranda"
+              title="SmartAir Node: Monitoring Udara Berbasis IoT"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#EAF8F1] border border-[#D1FAE5] flex items-center justify-center group-hover:scale-105 transition-transform">
-                <SmartAirLogoMark className="w-6 h-6" variant="green" />
-              </div>
-              <div>
-                <span className="text-base font-extrabold tracking-tight text-[#1F2937] block leading-tight">
-                  SmartAir <span className="text-[#059669]">Node</span>
-                </span>
-                <span className="text-[11px] text-[#6B7280] font-medium">Air Quality Monitor</span>
-              </div>
+              <SmartAirLogoMark
+                className={collapsed ? 'h-9 w-12 lg:mx-auto shrink-0' : 'h-9 w-auto shrink-0'}
+              />
+              <span
+                className={`text-[11px] font-semibold leading-tight text-[#3D5347] ${
+                  collapsed ? 'lg:hidden' : ''
+                }`}
+              >
+                Monitoring Udara
+                <br />
+                Berbasis IoT
+              </span>
             </Link>
+
             <button
               type="button"
-              onClick={() => setMobileOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-[#6B7280] hover:text-[#1F2937] hover:bg-[#EAF8F1] transition-colors"
-              aria-label="Tutup Menu"
+              onClick={() => {
+                setMobileOpen(false);
+                mobileTriggerRef.current?.focus();
+              }}
+              className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg text-[#3D5347] hover:text-[#14281D] hover:bg-[#F2FAF5]"
+              aria-label="Tutup menu"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
-          <nav className="p-3.5 space-y-1.5" aria-label="Menu Dashboard">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const active = isRouteActive(item);
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    active
-                      ? 'bg-[#059669] text-white shadow-sm font-bold'
-                      : 'text-[#4B5563] hover:text-[#047857] hover:bg-[#EAF8F1]'
+          {/* Navigation Groups */}
+          <nav className="p-3 space-y-5" aria-label="Menu Dashboard">
+            {navGroups.map((group) => (
+              <div key={group.heading} className="space-y-1.5">
+                <p
+                  className={`px-3 pb-1 text-[11px] font-bold text-[#3D5347] ${
+                    collapsed ? 'lg:hidden' : ''
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#6B7280]'}`} />
-                  <span className="flex-1">{item.label}</span>
-                  {item.badge > 0 && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        active ? 'bg-white text-[#047857]' : 'bg-[#EF4444] text-white'
+                  {group.heading}
+                </p>
+                {collapsed && (
+                  <div className="hidden lg:block h-px bg-[#E6F5EC] mx-2 my-2" aria-hidden="true" />
+                )}
+
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isRouteActive(item);
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group relative flex items-center min-h-[44px] rounded-xl text-sm transition-colors ${
+                        collapsed
+                          ? 'gap-3 px-3 lg:justify-center lg:px-0 lg:mx-auto lg:w-11 lg:h-11'
+                          : 'gap-3 px-3'
+                      } ${
+                        active
+                          ? 'bg-[#15803D] text-white font-bold shadow-sm'
+                          : 'text-[#3D5347] font-semibold hover:text-[#14281D] hover:bg-[#E6F5EC]'
                       }`}
                     >
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
+                      <Icon
+                        className={`w-5 h-5 shrink-0 ${
+                          active ? 'text-white' : 'text-[#3D5347] group-hover:text-[#15803D]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className={`flex-1 truncate ${collapsed ? 'lg:hidden' : ''}`}>
+                        {item.label}
+                      </span>
+                      {item.badge > 0 && (
+                        <span
+                          className={`font-tabular text-[10px] font-bold rounded-full ${
+                            collapsed
+                              ? 'px-1.5 py-0.5 lg:absolute lg:top-1 lg:right-1 lg:min-w-[16px] lg:h-4 lg:flex lg:items-center lg:justify-center lg:px-1 bg-[#DC2626] text-white'
+                              : active
+                              ? 'px-2 py-0.5 bg-white text-[#15803D]'
+                              : 'px-2 py-0.5 bg-[#DC2626] text-white'
+                          }`}
+                        >
+                          {item.badge > 99 ? '99+' : item.badge}
+                        </span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
-          <div className="px-4 pt-1">
+          {/* Back to Landing */}
+          <div className="px-2.5 pt-1">
             <Link
               to="/"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#6B7280] hover:text-[#047857] hover:bg-[#F5FBF7] transition-colors"
+              title={collapsed ? 'Kembali ke Beranda' : undefined}
+              aria-label="Kembali ke Beranda"
+              className={`flex items-center min-h-[44px] rounded-xl text-xs font-semibold text-[#3D5347] hover:text-[#15803D] hover:bg-[#F2FAF5] transition-colors ${
+                collapsed ? 'gap-2.5 px-3 lg:justify-center lg:px-0 lg:mx-auto lg:w-11' : 'gap-2.5 px-3'
+              }`}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Halaman Beranda</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className={collapsed ? 'lg:hidden' : ''}>Halaman Beranda</span>
             </Link>
           </div>
         </div>
 
-        {/* Bottom Status Card */}
-        <div className="relative z-10 p-3.5 border-t border-[#E5E7EB]/80">
-          <div className="p-3.5 rounded-2xl bg-[#F5FBF7] border border-[#D1FAE5] text-xs space-y-2">
+        {/* Bottom Status + Desktop Expand/Collapse Toggle */}
+        <div className="p-3 border-t border-[#DDE8E2] space-y-2.5">
+          <div
+            className={`p-3 rounded-xl bg-[#F2FAF5] border border-[#DDE8E2] text-xs space-y-1.5 ${
+              collapsed ? 'lg:hidden' : ''
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-[#1F2937] flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5 text-[#059669]" />
-                ESP32 Node
+              <span className="font-bold text-[#14281D] inline-flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-[#15803D] shrink-0" aria-hidden="true" />
+                <span>ESP32 Node</span>
               </span>
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                  online
-                    ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0]'
-                    : deviceStatus?.status === 'offline'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-white text-[#6B7280] border-[#E5E7EB]'
-                }`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusChipClass}`}
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    online ? 'bg-[#059669]' : deviceStatus?.status === 'offline' ? 'bg-[#EF4444]' : 'bg-slate-400'
-                  }`}
-                />
-                {statusBadgeText}
+                <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} aria-hidden="true" />
+                <span>{statusBadgeText}</span>
               </span>
             </div>
-
-            <p className="text-[10px] text-[#6B7280] truncate" title={lastUpdateText}>
+            <p className="text-[11px] font-tabular text-[#3D5347] truncate" title={lastUpdateText}>
               {lastUpdateText || 'Menunggu data sensor...'}
             </p>
           </div>
+
+          {collapsed && (
+            <div
+              className="hidden lg:flex justify-center py-1"
+              title={`ESP32 Node: ${statusBadgeText} (${lastUpdateText || 'Menunggu data'})`}
+            >
+              <span className={`w-2.5 h-2.5 rounded-full ${statusDotClass}`} aria-hidden="true" />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className={`hidden lg:flex items-center min-h-[44px] w-full rounded-xl border border-[#7E9A8B] bg-white hover:bg-[#F2FAF5] text-[#14281D] text-xs font-semibold transition-colors ${
+              collapsed ? 'justify-center px-0' : 'justify-between px-3.5'
+            }`}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Perlebar sidebar untuk melihat nama menu' : 'Kecilkan sidebar'}
+            title={collapsed ? 'Perlebar menu' : 'Kecilkan menu'}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+            ) : (
+              <>
+                <span>Kecilkan Menu</span>
+                <PanelLeftClose className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              </>
+            )}
+          </button>
         </div>
       </aside>
 
-      {/* Mobile Bottom Tab Navigation */}
+      {/* Mobile Bottom Navigation */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] px-2 py-1.5 flex items-center justify-around shadow-lg"
-        aria-label="Navigasi Mobile"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#CFE5D8] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] flex items-center justify-around gap-1"
+        aria-label="Navigasi cepat mobile"
       >
-        <NavLink
-          to="/dashboard"
-          className={() =>
-            `flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
-              location.pathname === '/dashboard' || location.pathname === '/dashboard/monitoring'
-                ? 'text-[#059669]'
-                : 'text-[#6B7280]'
-            }`
-          }
-        >
-          <LayoutDashboard className="w-4 h-4" />
-          <span>Dashboard</span>
-        </NavLink>
-
-        <NavLink
-          to="/dashboard/peta"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
-              isActive ? 'text-[#059669]' : 'text-[#6B7280]'
-            }`
-          }
-        >
-          <MapPin className="w-4 h-4" />
-          <span>Peta</span>
-        </NavLink>
-
-        <NavLink
-          to="/dashboard/notifikasi"
-          className={({ isActive }) =>
-            `relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
-              isActive ? 'text-[#059669]' : 'text-[#6B7280]'
-            }`
-          }
-        >
-          <Bell className="w-4 h-4" />
-          {unreadNotifications > 0 && (
-            <span className="absolute top-0.5 right-2 w-2 h-2 rounded-full bg-[#EF4444]" />
-          )}
-          <span>Notifikasi</span>
-        </NavLink>
-
-        <NavLink
-          to="/dashboard/riwayat"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
-              isActive ? 'text-[#059669]' : 'text-[#6B7280]'
-            }`
-          }
-        >
-          <Clock className="w-4 h-4" />
-          <span>Riwayat</span>
-        </NavLink>
+        {[
+          { to: '/dashboard', label: 'Pantau', icon: LayoutDashboard, exact: true },
+          { to: '/dashboard/riwayat', label: 'Riwayat', icon: Clock },
+          { to: '/dashboard/peta', label: 'Peta', icon: MapPin },
+          { to: '/dashboard/notifikasi', label: 'Alert', icon: Bell, badge: unreadNotifications },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = isRouteActive(item);
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex flex-col items-center justify-center min-w-[52px] min-h-[44px] px-2 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
+                active ? 'text-[#15803D] bg-[#E6F5EC]' : 'text-[#3D5347] hover:text-[#14281D]'
+              }`}
+            >
+              <Icon className="w-4 h-4" aria-hidden="true" />
+              <span className="mt-0.5">{item.label}</span>
+              {item.badge > 0 && (
+                <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
+              )}
+            </NavLink>
+          );
+        })}
 
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold text-[#6B7280]"
+          className="flex flex-col items-center justify-center min-w-[52px] min-h-[44px] px-2 py-1 rounded-xl text-[11px] font-semibold text-[#3D5347] hover:text-[#14281D]"
+          aria-label="Buka menu lainnya"
         >
-          <MoreHorizontal className="w-4 h-4" />
-          <span>Lainnya</span>
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span className="mt-0.5">Menu</span>
         </button>
       </nav>
     </>

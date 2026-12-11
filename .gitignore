@@ -19,6 +19,16 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+*.pem
+*.crt
+*.key
+
+# Raw root mockups and duplicate assets (production assets live in frontend/)
+/background.png
+/background1.png
+/background2.png
+/logo.png
+/mockup *.png
 
 # Database backups
 database/backups/
