@@ -117,6 +117,10 @@
     overflow-x: clip;
   }
 
+  *:not(input):not(textarea):not(select):not([contenteditable='true']) {
+    caret-color: transparent;
+  }
+
   a[href],
   button:not(:disabled),
   summary,

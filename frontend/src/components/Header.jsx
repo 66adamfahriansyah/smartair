@@ -8,7 +8,8 @@ export function SmartAirLogoMark({ className = 'h-10 w-auto', alt = 'SmartAir No
     <img
       src={smartAirLogo}
       alt={alt}
-      className={`${className} object-contain`}
+      draggable={false}
+      className={`${className} object-contain select-none`}
     />
   );
 }
@@ -49,14 +50,14 @@ export default function Header({ deviceStatus }) {
     : 'dot-neutral';
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-[#DDE8E2]">
+    <header className="sticky top-0 z-40 bg-white border-b border-[#DDE8E2] select-none caret-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
         <Link
           to="/"
           className="inline-flex items-center min-h-[44px] shrink-0"
           aria-label="SmartAir Node Beranda"
         >
-          <SmartAirLogoMark className="h-12 sm:h-14 w-auto" />
+          <SmartAirLogoMark className="h-14 sm:h-16 w-auto" />
         </Link>
 
         <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-[#14281D]" aria-label="Navigasi beranda">
