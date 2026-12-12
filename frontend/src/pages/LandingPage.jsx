@@ -89,7 +89,7 @@ export default function LandingPage({ latestData, deviceStatus }) {
           aria-hidden="true"
         />
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-8 sm:pt-10 sm:pb-9 lg:py-10">
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pt-8 sm:pb-9 lg:py-2">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             {/* Left Column: Headline, Deskripsi Langsung (Bebas Gaya AI), dan Dua Tombol */}
             <div className="lg:col-span-6 space-y-5">
@@ -126,7 +126,7 @@ export default function LandingPage({ latestData, deviceStatus }) {
               <div className="w-full max-w-lg">
                 <Suspense
                   fallback={
-                    <div className="w-full h-[340px] sm:h-[400px] lg:h-[450px] flex items-center justify-center text-xs font-semibold text-[#15803D]">
+                    <div className="w-full h-[360px] sm:h-[430px] lg:h-[calc(100dvh-5rem)] lg:max-h-[600px] flex items-center justify-center text-xs font-semibold text-[#15803D]">
                       Memuat tampilan 3D SmartAir Node...
                     </div>
                   }

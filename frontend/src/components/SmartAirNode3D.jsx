@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RotateCw, Pause, Play } from 'lucide-react';
 
 export default function SmartAirNode3D({ latestData = null, deviceStatus = null }) {
   const mountRef = useRef(null);
-  const [autoRotate, setAutoRotate] = useState(false);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [webglError, setWebglError] = useState(false);
   const controlsRef = useRef(null);
@@ -172,7 +170,7 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     scene.background = null;
 
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
-    camera.position.set(0, 0.8, 35.5);
+    camera.position.set(0, 2.4, 34);
     cameraRef.current = camera;
 
     let renderer;
@@ -190,7 +188,7 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     container.replaceChildren(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.3, 0);
+    controls.target.set(0, 2.0, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.enableZoom = true;
@@ -349,24 +347,24 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     screenMesh.position.set(0, 0.3, casingDepth / 2 + 0.35);
     deviceGroup.add(screenMesh);
 
-    // C. Komponen Bagian Atas (Antena SMA, 3 LED, Buzzer)
+    // C. Komponen Bagian Atas (Antena SMA = setengah tinggi box, 3 LED, Buzzer)
     const antennaGroup = new THREE.Group();
     antennaGroup.position.set(-2.0, casingHeight / 2 + 0.25, 0);
 
-    const smaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.65, 8), brassMat);
-    smaMesh.position.y = 0.32;
+    const smaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.55, 8), brassMat);
+    smaMesh.position.y = 0.275;
     antennaGroup.add(smaMesh);
 
-    const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 1.2, 16), blackPlasticMat);
-    antBase.position.y = 1.2;
+    const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.9, 16), blackPlasticMat);
+    antBase.position.y = 1.0;
     antennaGroup.add(antBase);
 
-    const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 5.8, 16), blackPlasticMat);
-    antRod.position.y = 4.6;
+    const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 4.25, 16), blackPlasticMat);
+    antRod.position.y = 3.575;
     antennaGroup.add(antRod);
 
-    const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 8), blackPlasticMat);
-    antTip.position.y = 7.5;
+    const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 8), blackPlasticMat);
+    antTip.position.y = 5.7;
     antennaGroup.add(antTip);
 
     deviceGroup.add(antennaGroup);
@@ -439,7 +437,7 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     mqGroup.add(meshDome);
     deviceGroup.add(mqGroup);
 
-    // E. Soket Jack Connector di Bawah Kiri Casing
+    // E. Soket Jack Connector Pendek di Bawah Kiri Casing (tanpa kabel panjang)
     const jackGroup = new THREE.Group();
     jackGroup.position.set(-1.6, -casingHeight / 2 - 0.25, 0);
     const jackFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.45, 16), blackPlasticMat);
@@ -454,9 +452,6 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
       ring.position.y = -0.45 - i * 0.28;
       jackGroup.add(ring);
     }
-    const cableMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 4.0, 16), blackPlasticMat);
-    cableMesh.position.y = -3.4;
-    jackGroup.add(cableMesh);
     deviceGroup.add(jackGroup);
 
     const baseRotX = 0.08;
@@ -464,11 +459,16 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     deviceGroup.rotation.y = baseRotY;
     deviceGroup.rotation.x = baseRotX;
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     let animationFrameId;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
-      if (autoRotate && controlsRef.current && !isDraggingRef.current) {
-        baseRotY += 0.0055;
+      if (!prefersReducedMotion && controlsRef.current && !isDraggingRef.current) {
+        baseRotY += 0.0045;
       }
 
       // Parallax halus yang berhenti saat drag manual dan kembali lembut saat pointer keluar
@@ -517,15 +517,6 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
     };
   }, []);
 
-  const handleResetView = () => {
-    if (cameraRef.current && controlsRef.current) {
-      cameraRef.current.position.set(0, 0.8, 35.5);
-      controlsRef.current.target.set(0, 0.3, 0);
-      controlsRef.current.update();
-      setAutoRotate(false);
-    }
-  };
-
   const handlePointerMove = (e) => {
     if (isDraggingRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -550,7 +541,7 @@ export default function SmartAirNode3D({ latestData = null, deviceStatus = null 
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      <div className="relative w-full h-[340px] sm:h-[400px] lg:h-[450px] flex items-center justify-center">
+      <div className="relative w-full h-[360px] sm:h-[430px] lg:h-[calc(100dvh-5rem)] lg:max-h-[600px] flex items-center justify-center">
         {webglError ? (
           <div className="p-6 text-center text-xs text-ink-muted">
             <p className="font-bold text-ink mb-1">Pratinjau 3D Tidak Tersedia</p>
