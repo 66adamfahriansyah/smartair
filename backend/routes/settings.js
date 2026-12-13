@@ -64,7 +64,7 @@ export function createSettingsRouter({ getDb = getDbPool } = {}) {
       const cur = await getSystemSettings(db);
 
       const refreshIntervalRes = body.refresh_interval_sec !== undefined
-        ? parseNumericField(body, 'refresh_interval_sec', 5, 3600, { integer: true })
+        ? parseNumericField(body, 'refresh_interval_sec', 3, 3600, { integer: true })
         : { valid: true, value: cur.refresh_interval_sec };
 
       const offlineSecRes = body.device_offline_seconds !== undefined

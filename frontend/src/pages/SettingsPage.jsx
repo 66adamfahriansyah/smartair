@@ -197,6 +197,7 @@ export default function SettingsPage({ healthStatus, onSettingsSaved }) {
                   onChange={handleFieldChange}
                   className={`${inputClass} font-semibold`}
                 >
+                  <option value={3}>3 Detik</option>
                   <option value={5}>5 Detik</option>
                   <option value={10}>10 Detik</option>
                   <option value={30}>30 Detik</option>
