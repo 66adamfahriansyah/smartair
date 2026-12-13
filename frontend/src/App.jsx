@@ -55,7 +55,6 @@ function AppContent() {
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
   const [telemetryError, setTelemetryError] = useState('');
   const [telemetryErrorCode, setTelemetryErrorCode] = useState('');
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadData = useCallback(async (overrideRange = null, overrideDeviceId = null) => {
     const activeRange = overrideRange ?? selectedRange;
@@ -112,20 +111,12 @@ function AppContent() {
     if (telemetryErrorCode === 'DB_NOT_CONFIGURED') {
       return undefined;
     }
-    const intervalMs = Math.max(3000, (Number(settingsSummary.refresh_interval_sec) || 10) * 1000);
+    const intervalMs = Math.max(1000, (Number(settingsSummary.refresh_interval_sec) || 10) * 1000);
     const timer = setInterval(() => {
       loadData();
     }, intervalMs);
     return () => clearInterval(timer);
   }, [loadData, settingsSummary.refresh_interval_sec, telemetryErrorCode]);
-
-  useEffect(() => {
-    if (!isDashboard) return undefined;
-    const ticker = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(ticker);
-  }, [isDashboard]);
 
   const handleRangeChange = (nextRange) => {
     rangeInitializedRef.current = true;
@@ -143,17 +134,9 @@ function AppContent() {
     loadData();
   };
 
-  const lastUpdateText = (() => {
-    if (!latestData?.measured_at) return 'Menunggu data sensor...';
-    const dt = new Date(latestData.measured_at);
-    const baseText = `Update ${formatDateTimeId(latestData.measured_at)}`;
-    if (Number.isNaN(dt.getTime())) return baseText;
-    const diffSec = Math.max(0, Math.floor((nowMs - dt.getTime()) / 1000));
-    if (diffSec < 60) return `${baseText} · ${diffSec} dtk lalu`;
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${baseText} · ${diffMin} mnt lalu`;
-    return baseText;
-  })();
+  const lastUpdateText = latestData?.measured_at
+    ? `Update ${formatDateTimeId(latestData.measured_at)}`
+    : 'Menunggu data sensor...';
 
   const sidebarOffsetClass = sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[244px]';
 

@@ -813,7 +813,7 @@ export default function MonitoringPage({
             <div>
               <span className="text-[#3D5347] block">Terakhir Update</span>
               <span className="font-tabular font-bold text-[#14281D]">
-                {lastUpdateText || formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
+                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
               </span>
             </div>
           </div>
