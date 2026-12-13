@@ -70,7 +70,6 @@ export default function MonitoringPage({
   onChangeRange,
   deviceStatus,
   healthStatus,
-  lastUpdateText = '',
   loading,
   error,
   errorCode = '',
@@ -420,13 +419,6 @@ export default function MonitoringPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#DDE8E2] text-xs font-tabular font-semibold text-[#14281D]"
-            title={lastUpdateText || 'Menunggu data sensor...'}
-          >
-            <span>{lastUpdateText || 'Menunggu data sensor...'}</span>
-          </div>
-
           <div
             className={`inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold ${statusChipClass}`}
             title={

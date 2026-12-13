@@ -285,7 +285,7 @@ export default function Sidebar({
                 <span>{statusBadgeText}</span>
               </span>
             </div>
-            <p className="text-[11px] font-tabular text-[#3D5347] truncate" title={lastUpdateText}>
+            <p className="text-[11px] font-tabular font-medium text-[#14281D] leading-snug" title={lastUpdateText}>
               {lastUpdateText || 'Menunggu data sensor...'}
             </p>
           </div>
