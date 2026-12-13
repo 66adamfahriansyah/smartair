@@ -90,6 +90,23 @@ export default function MonitoringPage({
     hasLatest && latestData.kelembapan !== null && latestData.kelembapan !== undefined
       ? Number(latestData.kelembapan)
       : null;
+  const rssiRaw =
+    hasLatest && latestData.rssi !== null && latestData.rssi !== undefined
+      ? latestData.rssi
+      : activeDevice?.last_rssi;
+  const rssiVal = rssiRaw !== null && rssiRaw !== undefined && Number.isFinite(Number(rssiRaw))
+    ? Number(rssiRaw)
+    : null;
+  const rssiQuality =
+    rssiVal === null
+      ? ''
+      : rssiVal >= -60
+      ? 'Sangat Kuat'
+      : rssiVal >= -70
+      ? 'Baik'
+      : rssiVal >= -80
+      ? 'Cukup'
+      : 'Lemah';
 
   const pm25Eval = getPm25Evaluation(pm25Val);
   const gasEval = getGasEvaluation(latestData);
@@ -740,7 +757,7 @@ export default function MonitoringPage({
           aria-label="Koneksi Sistem"
           className="bg-white rounded-2xl px-5 py-4 border border-[#DDE8E2] shadow-card"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center text-xs">
             <div className="flex items-center gap-2.5">
               <Radio className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
               <div>
@@ -759,6 +776,14 @@ export default function MonitoringPage({
                   <span>{healthStatus?.database?.connected ? 'Terhubung' : 'Memeriksa'}</span>
                 </span>
               </div>
+            </div>
+
+            <div>
+              <span className="text-[#3D5347] block">Sinyal Wi-Fi (RSSI)</span>
+              <span className="font-tabular font-bold text-[#14281D]">
+                {rssiVal !== null ? `${rssiVal} dBm` : '--'}
+                {rssiQuality ? ` · ${rssiQuality}` : ''}
+              </span>
             </div>
 
             <div>

@@ -562,13 +562,14 @@ export default function HistoryPage({ theme = 'light' }) {
                 <th className="py-3 px-3 text-right">Gas MQ-135</th>
                 <th className="py-3 px-3 text-right">Suhu (°C)</th>
                 <th className="py-3 px-3 text-right">RH (%)</th>
+                <th className="py-3 px-3 text-right">Sinyal (dBm)</th>
                 <th className="py-3 px-4">Status Kualitas</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DDE8E2]">
               {historyResult.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-ink-muted">
+                  <td colSpan={8} className="py-10 text-center text-ink-muted">
                     {loading ? 'Mengambil data dari TiDB Cloud...' : 'Tidak ada catatan pada filter ini.'}
                   </td>
                 </tr>
@@ -600,6 +601,9 @@ export default function HistoryPage({ theme = 'light' }) {
                     </td>
                     <td className="py-2.5 px-3 text-right font-tabular text-ink">
                       {row.kelembapan !== null ? Number(row.kelembapan).toFixed(1) : '--'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-tabular text-ink-muted">
+                      {row.rssi !== null && row.rssi !== undefined ? `${row.rssi} dBm` : '--'}
                     </td>
                     <td className="py-2.5 px-4">
                       {(() => {

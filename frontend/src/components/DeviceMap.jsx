@@ -166,6 +166,9 @@ export default function DeviceMap({
           reading?.kelembapan !== null && reading?.kelembapan !== undefined
             ? `${Number(reading.kelembapan).toFixed(0)} %`
             : '--';
+        const rssiVal = reading?.rssi ?? node.last_rssi;
+        const rssiText =
+          rssiVal !== null && rssiVal !== undefined ? `${Number(rssiVal)} dBm` : '--';
         const statusText = isSim
           ? 'SIMULASI'
           : node.status_label || 'Belum Ada Data';
@@ -180,6 +183,7 @@ export default function DeviceMap({
             <div style="border-top:1px solid #DDE8E2; padding-top:6px; margin-bottom:4px;">
               <div>PM2.5: <b>${escapeHtml(pmText)}</b></div>
               <div>Suhu: <b>${escapeHtml(tempText)}</b> · RH: <b>${escapeHtml(humText)}</b></div>
+              <div>Sinyal Wi-Fi: <b>${escapeHtml(rssiText)}</b></div>
             </div>
             <div style="color:#3D5347; font-size:10px;">Pembaruan: ${escapeHtml(timeText)}</div>
           </div>
