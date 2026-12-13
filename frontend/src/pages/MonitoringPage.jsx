@@ -76,6 +76,17 @@ export default function MonitoringPage({
   onRefresh,
 }) {
   const [chartTab, setChartTab] = useState('all');
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const handleManualRefresh = async () => {
+    if (!onRefresh || manualRefreshing) return;
+    setManualRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
 
   const hasLatest = Boolean(latestData);
   const pm25Val =
@@ -120,6 +131,16 @@ export default function MonitoringPage({
   const humPulse = useValueChangePulse(humVal);
 
   const readingTimestamp = latestData?.measured_at || activeDevice?.last_seen_at || null;
+  const readingTimeOnly = (() => {
+    if (!readingTimestamp) return '--:--:--';
+    const dt = new Date(readingTimestamp);
+    if (Number.isNaN(dt.getTime())) return '--:--:--';
+    return dt.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  })();
   const isOnline = Boolean(deviceStatus?.online);
   const statusLabel = isOnline
     ? 'Online'
@@ -429,7 +450,14 @@ export default function MonitoringPage({
             aria-label={`Status perangkat: ${statusLabel}`}
           >
             <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
-            <span>{statusLabel === 'Menunggu Data' ? 'Menunggu Data' : `Perangkat ${statusLabel}`}</span>
+            <span>{statusLabel}</span>
+          </div>
+
+          <div
+            className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#DDE8E2] text-xs font-tabular font-semibold text-[#14281D]"
+            title={readingTimestamp ? `Pembaruan terakhir: ${formatDateTimeId(readingTimestamp)}` : 'Menunggu data sensor...'}
+          >
+            <span>{readingTimeOnly}</span>
           </div>
 
           {devices.length > 1 && (
@@ -455,12 +483,12 @@ export default function MonitoringPage({
 
           <button
             type="button"
-            onClick={onRefresh}
-            disabled={loading}
+            onClick={handleManualRefresh}
+            disabled={manualRefreshing}
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{loading ? 'Memuat...' : 'Segarkan'}</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${manualRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{manualRefreshing ? 'Memuat...' : 'Segarkan'}</span>
           </button>
         </div>
       </header>
@@ -805,7 +833,7 @@ export default function MonitoringPage({
             <div>
               <span className="text-[#3D5347] block">Terakhir Update</span>
               <span className="font-tabular font-bold text-[#14281D]">
-                {formatDateTimeId(activeDevice?.last_seen_at || readingTimestamp)}
+                {formatDateTimeId(readingTimestamp)}
               </span>
             </div>
           </div>

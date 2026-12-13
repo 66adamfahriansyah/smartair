@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Filter,
   ChevronLeft,
@@ -83,7 +83,7 @@ const QUICK_RANGES = [
   { value: '30d', label: '30 Hari Terakhir' },
 ];
 
-export default function HistoryPage({ theme = 'light' }) {
+export default function HistoryPage({ theme = 'light', refreshIntervalSec = 10 }) {
   const todayStr = new Date().toISOString().slice(0, 10);
   const weekAgoStr = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -108,7 +108,7 @@ export default function HistoryPage({ theme = 'light' }) {
     devices: [],
   });
 
-  const loadData = async (page = 1, overrides = {}) => {
+  const loadData = async (page = 1, overrides = {}, { silent = false } = {}) => {
     const activeRange = overrides.rangeMode ?? rangeMode;
     const activeStart = overrides.startDate ?? startDate;
     const activeEnd = overrides.endDate ?? endDate;
@@ -122,8 +122,10 @@ export default function HistoryPage({ theme = 'light' }) {
       return;
     }
 
-    setLoading(true);
-    setError('');
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const data = await fetchHistoryData({
         start: activeRange === 'custom' ? activeStart : '',
@@ -139,15 +141,31 @@ export default function HistoryPage({ theme = 'light' }) {
       setHistoryResult(data);
       setCurrentPage(data.page || page);
     } catch (err) {
-      setError(err.message || 'Gagal memuat riwayat data dari database.');
+      if (!silent) {
+        setError(err.message || 'Gagal memuat riwayat data dari database.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
+
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
 
   useEffect(() => {
     loadData(1);
   }, []);
+
+  useEffect(() => {
+    if (currentPage !== 1 || sortOrder !== 'desc') return undefined;
+    const intervalMs = Math.max(1000, (Number(refreshIntervalSec) || 10) * 1000);
+    const timer = setInterval(() => {
+      loadDataRef.current(1, {}, { silent: true });
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [refreshIntervalSec, currentPage, sortOrder]);
 
   const handleApplyFilter = (e) => {
     e.preventDefault();

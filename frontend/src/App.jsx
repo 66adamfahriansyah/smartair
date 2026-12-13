@@ -134,8 +134,9 @@ function AppContent() {
     loadData();
   };
 
-  const lastUpdateText = latestData?.measured_at
-    ? `Update ${formatDateTimeId(latestData.measured_at)}`
+  const lastUpdateTimestamp = latestData?.measured_at || activeDevice?.last_seen_at || null;
+  const lastUpdateText = lastUpdateTimestamp
+    ? `Update ${formatDateTimeId(lastUpdateTimestamp)}`
     : 'Menunggu data sensor...';
 
   const sidebarOffsetClass = sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[244px]';
@@ -215,7 +216,15 @@ function AppContent() {
             />
 
             <Route path="/dashboard/monitoring" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard/riwayat" element={<HistoryPage theme={theme} />} />
+            <Route
+              path="/dashboard/riwayat"
+              element={
+                <HistoryPage
+                  theme={theme}
+                  refreshIntervalSec={settingsSummary.refresh_interval_sec}
+                />
+              }
+            />
             <Route path="/dashboard/peta" element={<MapPage />} />
             <Route
               path="/dashboard/notifikasi"
