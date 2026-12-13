@@ -222,6 +222,7 @@ function AppContent() {
                   onChangeRange={handleRangeChange}
                   deviceStatus={deviceStatus}
                   healthStatus={healthStatus}
+                  lastUpdateText={lastUpdateText}
                   loading={loadingTelemetry}
                   error={telemetryError}
                   errorCode={telemetryErrorCode}
