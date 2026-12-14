@@ -91,7 +91,7 @@ function AppContent() {
         }
         setTelemetryError('');
         setTelemetryErrorCode('');
-        setLastSyncedAt(new Date().toISOString());
+        setLastSyncedAt((prev) => prev || new Date().toISOString());
       }
     } catch (err) {
       const healthFallback = await fetchHealthStatus().catch(() => null);
@@ -115,6 +115,7 @@ function AppContent() {
     }
     const intervalMs = Math.max(1000, (Number(settingsSummary.refresh_interval_sec) || 10) * 1000);
     const timer = setInterval(() => {
+      setLastSyncedAt(new Date().toISOString());
       loadData();
     }, intervalMs);
     return () => clearInterval(timer);
