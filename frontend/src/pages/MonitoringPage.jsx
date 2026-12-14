@@ -70,6 +70,7 @@ export default function MonitoringPage({
   onChangeRange,
   deviceStatus,
   healthStatus,
+  lastSyncedAt = null,
   loading,
   error,
   errorCode = '',
@@ -131,9 +132,10 @@ export default function MonitoringPage({
   const humPulse = useValueChangePulse(humVal);
 
   const readingTimestamp = latestData?.measured_at || activeDevice?.last_seen_at || null;
+  const syncClockSource = lastSyncedAt || readingTimestamp;
   const readingTimeOnly = (() => {
-    if (!readingTimestamp) return '--:--:--';
-    const dt = new Date(readingTimestamp);
+    if (!syncClockSource) return '--:--:--';
+    const dt = new Date(syncClockSource);
     if (Number.isNaN(dt.getTime())) return '--:--:--';
     return dt.toLocaleTimeString('id-ID', {
       hour: '2-digit',
@@ -455,7 +457,7 @@ export default function MonitoringPage({
 
           <div
             className="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#DDE8E2] text-xs font-tabular font-semibold text-[#14281D]"
-            title={readingTimestamp ? `Pembaruan terakhir: ${formatDateTimeId(readingTimestamp)}` : 'Menunggu data sensor...'}
+            title={syncClockSource ? `Sinkronisasi konsol: ${formatDateTimeId(syncClockSource)}` : 'Menunggu data sensor...'}
           >
             <span>{readingTimeOnly}</span>
           </div>

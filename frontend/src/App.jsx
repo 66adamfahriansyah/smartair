@@ -55,6 +55,7 @@ function AppContent() {
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
   const [telemetryError, setTelemetryError] = useState('');
   const [telemetryErrorCode, setTelemetryErrorCode] = useState('');
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const loadData = useCallback(async (overrideRange = null, overrideDeviceId = null) => {
     const activeRange = overrideRange ?? selectedRange;
@@ -90,6 +91,7 @@ function AppContent() {
         }
         setTelemetryError('');
         setTelemetryErrorCode('');
+        setLastSyncedAt(new Date().toISOString());
       }
     } catch (err) {
       const healthFallback = await fetchHealthStatus().catch(() => null);
@@ -206,6 +208,7 @@ function AppContent() {
                   onChangeRange={handleRangeChange}
                   deviceStatus={deviceStatus}
                   healthStatus={healthStatus}
+                  lastSyncedAt={lastSyncedAt}
                   loading={loadingTelemetry}
                   error={telemetryError}
                   errorCode={telemetryErrorCode}
